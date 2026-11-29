@@ -100,4 +100,16 @@ return [
     'name' => env('MAIL_FROM_NAME', 'Example'),
   ],
 
+  /*
+  |--------------------------------------------------------------------------
+  | Testing Catch-All Redirect Address
+  |--------------------------------------------------------------------------
+  |
+  | When set, ALL outgoing emails are redirected to this address via
+  | Mail::alwaysTo() so testing never sends emails to real users.
+  |
+  */
+
+  'test_to' => env('MAIL_TEST_TO'),
+
 ];

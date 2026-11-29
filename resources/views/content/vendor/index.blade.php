@@ -90,7 +90,10 @@
                   @if($vendor->is_customer)
                     <span class="badge bg-label-warning me-1">Customer</span>
                   @endif
-                  @if(!$vendor->is_supplier && !$vendor->is_customer)
+                  @if($vendor->is_calibrator)
+                    <span class="badge bg-label-primary me-1">Kalibrator</span>
+                  @endif
+                  @if(!$vendor->is_supplier && !$vendor->is_customer && !$vendor->is_calibrator)
                     <span class="badge bg-label-secondary">Vendor</span>
                   @endif
                 </td>

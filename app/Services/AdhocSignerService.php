@@ -190,13 +190,15 @@ class AdhocSignerService
     {
         $pendingSigners = $document->signers()->where('status', 'PENDING')->with('user')->get();
 
+        $testTo = trim((string) config('mail.test_to'));
         foreach ($pendingSigners as $signer) {
-            if ($signer->user && !empty($signer->user->email)) {
+            $email = $signer->user?->email ?: ($testTo ?: null);
+            if ($signer->user && $email) {
                 try {
-                    Mail::to($signer->user->email)->send(new AdhocSignatureRequestMail($document, $signer));
-                    Log::info("Signature request email sent to: {$signer->user->email} for document #{$document->uuid}");
+                    Mail::to($email)->send(new AdhocSignatureRequestMail($document, $signer));
+                    Log::info("Signature request email sent to: {$email} for document #{$document->uuid}");
                 } catch (Exception $e) {
-                    Log::error("Failed to send signature email to {$signer->user->email}: " . $e->getMessage());
+                    Log::error("Failed to send signature email to {$email}: " . $e->getMessage());
                 }
             }
         }

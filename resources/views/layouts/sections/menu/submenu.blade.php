@@ -1,10 +1,14 @@
 @php
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 @endphp
 
 <ul class="menu-sub">
   @if (isset($menu))
     @foreach ($menu as $submenu)
+      @if (isset($submenu->role) && $submenu->role === 'ADM' && !Auth::user()?->roles?->contains('code', 'ADM'))
+        @continue
+      @endif
 
     {{-- active menu method --}}
     @php

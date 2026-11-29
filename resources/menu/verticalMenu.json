@@ -63,6 +63,11 @@
           "url": "master-alat-ukur",
           "name": "Alat Ukur",
           "slug": "alat-ukur.index"
+        },
+        {
+          "url": "kalibrasi/reviewers",
+          "name": "Reviewer Kalibrasi",
+          "slug": "kalibrasi.reviewers"
         }
       ]
     },
@@ -146,12 +151,12 @@
       "name": "Kalibrasi Alat Ukur",
       "icon": "menu-icon tf-icons ri-compass-3-line",
       "slug": "kalibrasi",
-      "group": "alat-ukur.index,alat-ukur.create,alat-ukur.show,alat-ukur.edit,kalibrasi.index,kalibrasi.create-internal,kalibrasi.pending-return,kalibrasi.return-form,kalibrasi.approval-queue,kalibrasi.preview,kalibrasi.archive",
+      "group": "alat-ukur.index,alat-ukur.create,alat-ukur.show,alat-ukur.edit,kalibrasi.index,kalibrasi.reviewers,kalibrasi.create-internal,kalibrasi.pending-return,kalibrasi.return-form,kalibrasi.approval-queue,kalibrasi.preview,kalibrasi.archive",
       "role": "EMP",
       "submenu": [
         {
           "url": "master-alat-ukur",
-          "name": "Master Alat Ukur",
+          "name": "Daftar Alat Ukur",
           "slug": "alat-ukur.index"
         },
         {
@@ -173,6 +178,12 @@
           "url": "kalibrasi/archive",
           "name": "Arsip Sah & Riwayat",
           "slug": "kalibrasi.archive"
+        },
+        {
+          "url": "kalibrasi/reviewers",
+          "name": "Reviewer Kalibrasi",
+          "slug": "kalibrasi.reviewers",
+          "role": "ADM"
         }
       ]
     },

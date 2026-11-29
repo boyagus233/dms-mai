@@ -7,35 +7,10 @@
   <div class="col-12">
     
     {{-- Top Navigation Tabs --}}
-    <div class="card mb-4 border-0 shadow-sm">
-      <div class="card-body p-2 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <ul class="nav nav-pills flex-wrap gap-1">
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.index') }}">
-              <i class="ri-alarm-warning-line me-1"></i> Perlu Kalibrasi
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link active fw-bold" href="{{ route('kalibrasi.pending-return') }}">
-              <i class="ri-truck-line me-1"></i> Pending Return (Di Vendor)
-              @if($tools->total() > 0)
-                <span class="badge rounded-pill bg-white text-primary ms-1">{{ $tools->total() }}</span>
-              @endif
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.approval-queue') }}">
-              <i class="ri-shield-check-line me-1"></i> Antrean Approval
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.archive') }}">
-              <i class="ri-archive-line me-1"></i> Arsip Sah & Riwayat
-            </a>
-          </li>
-        </ul>
-      </div>
-    </div>
+    @include('content.kalibrasi._tabs', [
+      'activeTab'          => 'pending-return',
+      'pendingReturnCount' => $tools->total(),
+    ])
 
     {{-- Main Card --}}
     <div class="card shadow-sm border-0">

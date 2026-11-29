@@ -7,32 +7,9 @@
   <div class="col-12">
     
     {{-- Top Navigation Tabs --}}
-    <div class="card mb-4 border-0 shadow-sm">
-      <div class="card-body p-2 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <ul class="nav nav-pills flex-wrap gap-1">
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.index') }}">
-              <i class="ri-alarm-warning-line me-1"></i> Perlu Kalibrasi
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.pending-return') }}">
-              <i class="ri-truck-line me-1"></i> Pending Return (Di Vendor)
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.approval-queue') }}">
-              <i class="ri-shield-check-line me-1"></i> Antrean Approval
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link active fw-bold" href="{{ route('kalibrasi.archive') }}">
-              <i class="ri-archive-line me-1"></i> Arsip Sah & Riwayat
-            </a>
-          </li>
-        </ul>
-      </div>
-    </div>
+    @include('content.kalibrasi._tabs', [
+      'activeTab' => 'archive',
+    ])
 
     {{-- Main Card --}}
     <div class="card shadow-sm border-0">
@@ -111,7 +88,7 @@
                 </td>
                 <td>
                   <span class="fw-semibold text-primary">{{ $rec->next_due_date->format('d/m/Y') }}</span>
-                  <br><small class="text-success"><i class="ri-check-line"></i> Sah 1 Tahun</small>
+                  <br><small class="text-success"><i class="ri-check-line"></i> Sah ({{ $rec->alatUkur?->interval_label ?: '1 Tahun (12 Bulan)' }})</small>
                 </td>
                 <td class="text-center">
                   <span class="badge {{ $conc['cls'] }} px-2 py-1">

@@ -96,6 +96,10 @@
                 <input class="form-check-input" type="checkbox" id="is_customer" name="is_customer" value="1" {{ old('is_customer', $vendor->is_customer) ? 'checked' : '' }} />
                 <label class="form-check-label" for="is_customer">Customer</label>
               </div>
+              <div class="form-check form-check-inline mt-1">
+                <input class="form-check-input" type="checkbox" id="is_calibrator" name="is_calibrator" value="1" {{ old('is_calibrator', $vendor->is_calibrator) ? 'checked' : '' }} />
+                <label class="form-check-label fw-semibold text-primary" for="is_calibrator">Vendor Kalibrator</label>
+              </div>
             </div>
 
             <div class="col-md-6">

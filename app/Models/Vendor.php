@@ -24,15 +24,17 @@ class Vendor extends Model
         'notes',
         'is_supplier',
         'is_customer',
+        'is_calibrator',
         'status',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
-        'is_supplier' => 'boolean',
-        'is_customer' => 'boolean',
-        'status' => 'integer',
+        'is_supplier'   => 'boolean',
+        'is_customer'   => 'boolean',
+        'is_calibrator' => 'boolean',
+        'status'        => 'integer',
     ];
 
     public function creator()
@@ -48,5 +50,10 @@ class Vendor extends Model
     public function scopeActive($query)
     {
         return $query->where('status', 1);
+    }
+
+    public function scopeCalibrator($query)
+    {
+        return $query->where('is_calibrator', 1);
     }
 }

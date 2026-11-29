@@ -133,7 +133,7 @@
     @enderror
   </div>
 
-  <div class="col-md-6">
+  <div class="col-md-6 col-lg-4">
     <label class="form-label fw-semibold" for="calibrator_ref">Kalibrator Acuan</label>
     <input type="text"
            class="form-control @error('calibrator_ref') is-invalid @enderror"
@@ -152,22 +152,40 @@
     @enderror
   </div>
 
-  <div class="col-md-2">
-    <label class="form-label fw-semibold" for="calibration_interval_months">Interval (Bln)</label>
-    <input type="number"
-           class="form-control @error('calibration_interval_months') is-invalid @enderror"
-           id="calibration_interval_months"
-           name="calibration_interval_months"
-           min="1"
-           max="120"
-           value="{{ $intervalVal }}" />
+  @php
+    $intervalInt = max(1, (int) $intervalVal);
+    $presetIntervals = [12, 36, 6, 24];
+    $isPresetInterval = in_array($intervalInt, $presetIntervals, true);
+  @endphp
+  <div class="col-md-6 col-lg-4">
+    <label class="form-label fw-semibold" for="interval_preset">Interval Kalibrasi <span class="text-danger">*</span></label>
+    <div class="d-flex gap-2 align-items-start">
+      <select id="interval_preset" class="form-select @error('calibration_interval_months') is-invalid @enderror" data-no-select2>
+        <option value="12" @selected($intervalInt === 12)>1 Tahun (12 Bulan)</option>
+        <option value="36" @selected($intervalInt === 36)>3 Tahun (36 Bulan)</option>
+        <option value="6" @selected($intervalInt === 6)>6 Bulan</option>
+        <option value="24" @selected($intervalInt === 24)>2 Tahun (24 Bulan)</option>
+        <option value="custom" @selected(!$isPresetInterval)>Custom (Bulan lain)</option>
+      </select>
+      <div id="custom-interval-wrap" class="input-group {{ $isPresetInterval ? 'd-none' : '' }}" style="max-width: 120px;">
+        <input type="number"
+               class="form-control @error('calibration_interval_months') is-invalid @enderror"
+               id="calibration_interval_months"
+               name="calibration_interval_months"
+               min="1"
+               max="120"
+               value="{{ $intervalInt }}"
+               required />
+        <span class="input-group-text">Bln</span>
+      </div>
+    </div>
     @error('calibration_interval_months')
-      <div class="invalid-feedback">{{ $message }}</div>
+      <div class="invalid-feedback d-block">{{ $message }}</div>
     @enderror
   </div>
 
   {{-- 9. Last Kalibrasi & 10. Next Kalibrasi --}}
-  <div class="col-md-2">
+  <div class="col-md-6 col-lg-2">
     <label class="form-label fw-semibold" for="last_calibration_date">Last Kalibrasi</label>
     <input type="date"
            class="form-control @error('last_calibration_date') is-invalid @enderror"
@@ -179,7 +197,7 @@
     @enderror
   </div>
 
-  <div class="col-md-2">
+  <div class="col-md-6 col-lg-2">
     <label class="form-label fw-semibold" for="next_calibration_date">Next Kalibrasi</label>
     <input type="date"
            class="form-control @error('next_calibration_date') is-invalid @enderror"
@@ -240,34 +258,44 @@
 </div>
 
 @section('page-script')
+<script src="{{ asset('js/kalibrasi-date.js') }}?v=20261127"></script>
 <script>
   (function () {
     const lastInput = document.getElementById('last_calibration_date');
     const nextInput = document.getElementById('next_calibration_date');
     const intervalInput = document.getElementById('calibration_interval_months');
-    let nextTouched = Boolean(nextInput && nextInput.value);
+    const intervalPreset = document.getElementById('interval_preset');
+    const customWrap = document.getElementById('custom-interval-wrap');
+    let nextManuallyEdited = false;
 
     if (nextInput) {
       nextInput.addEventListener('input', function () {
-        nextTouched = this.value !== '';
+        nextManuallyEdited = this.value !== '';
       });
     }
 
     function autoCalculateNextDate() {
-      if (!lastInput || !nextInput || !lastInput.value || nextTouched) return;
+      if (!lastInput || !nextInput || !lastInput.value || nextManuallyEdited) return;
       const months = parseInt(intervalInput?.value || '12', 10) || 12;
-      const parts = lastInput.value.split('-').map(Number);
-      if (parts.length !== 3) return;
-      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-      dt.setMonth(dt.getMonth() + months);
-      const y = dt.getFullYear();
-      const m = String(dt.getMonth() + 1).padStart(2, '0');
-      const d = String(dt.getDate()).padStart(2, '0');
-      nextInput.value = `${y}-${m}-${d}`;
+      nextInput.value = window.addMonthsToIsoDate(lastInput.value, months);
     }
+
+    intervalPreset?.addEventListener('change', function () {
+      if (this.value === 'custom') {
+        customWrap?.classList.remove('d-none');
+        intervalInput?.focus();
+      } else {
+        customWrap?.classList.add('d-none');
+        if (intervalInput) {
+          intervalInput.value = this.value;
+        }
+        autoCalculateNextDate();
+      }
+    });
 
     lastInput?.addEventListener('change', autoCalculateNextDate);
     intervalInput?.addEventListener('change', autoCalculateNextDate);
+    intervalInput?.addEventListener('input', autoCalculateNextDate);
 
     const picInput = document.getElementById('picture');
     const previewWrap = document.getElementById('new-photo-preview-wrap');

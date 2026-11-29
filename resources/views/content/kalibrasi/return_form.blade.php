@@ -59,7 +59,10 @@
         <div class="p-3 bg-lighter rounded-3 border mb-4">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
             <span class="badge bg-warning text-dark fs-6 font-monospace px-3 py-2 shadow-sm">{{ $alatUkur->asset_code }}</span>
-            <span class="badge bg-label-warning py-2 px-3"><i class="ri-truck-line me-1"></i> Fisik Alat Kembali dari Vendor</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="badge bg-label-secondary py-2 px-3"><i class="ri-repeat-line me-1"></i> Interval: {{ $alatUkur->interval_label }}</span>
+              <span class="badge bg-label-warning py-2 px-3"><i class="ri-truck-line me-1"></i> Fisik Alat Kembali dari Vendor</span>
+            </div>
           </div>
           <h4 class="mb-3 fw-bold text-dark">{{ $alatUkur->name }}</h4>
           <div class="row g-3 text-muted">
@@ -109,17 +112,15 @@
             {{-- Vendor Selection --}}
             <div class="col-md-6">
               <label class="form-label fw-semibold" for="vendor_id">Laboratorium / Vendor Kalibrasi <span class="text-danger">*</span></label>
-              <div class="input-group">
-                <span class="input-group-text"><i class="ri-store-2-line"></i></span>
-                <select name="vendor_id" id="vendor_id" class="form-select searchable-select @error('vendor_id') is-invalid @enderror" data-placeholder="-- Cari / Pilih Vendor Kalibrasi --" required>
-                  <option value="">-- Pilih Vendor Kalibrasi Terdaftar --</option>
-                  @foreach($vendors as $v)
-                    <option value="{{ $v->id }}" @selected(old('vendor_id') == $v->id)>
-                      {{ $v->code }} &mdash; {{ $v->name }}
-                    </option>
-                  @endforeach
-                </select>
-              </div>
+              <select name="vendor_id" id="vendor_id" class="form-select searchable-select @error('vendor_id') is-invalid @enderror" data-placeholder="-- Cari / Pilih Vendor Kalibrator --" required>
+                <option value="">-- Pilih Vendor Kalibrator Terdaftar --</option>
+                @foreach($vendors as $v)
+                  <option value="{{ $v->id }}" @selected(old('vendor_id') == $v->id)>
+                    {{ $v->code }} &mdash; {{ $v->name }}
+                  </option>
+                @endforeach
+              </select>
+              <small class="text-muted d-block mt-1"><i class="ri-filter-3-line me-1"></i> Menampilkan vendor berlabel Kalibrator (ketik nama atau kode untuk mencari).</small>
               @error('vendor_id')
                 <div class="text-danger small mt-1">{{ $message }}</div>
               @enderror
@@ -158,7 +159,7 @@
                 <input type="date" class="form-control @error('next_due_date') is-invalid @enderror" 
                        id="next_due_date" name="next_due_date" value="{{ old('next_due_date', $defaultNextDue) }}" required />
               </div>
-              <small class="text-muted d-block mt-1"><i class="ri-information-line me-1"></i> Dapat diubah manual sesuai sertifikat vendor (disarankan +1 tahun).</small>
+              <small class="text-muted d-block mt-1"><i class="ri-information-line me-1"></i> Dapat diubah manual sesuai sertifikat vendor (otomatis +{{ $alatUkur->interval_label }} sesuai data alat).</small>
               @error('next_due_date')
                 <div class="text-danger small mt-1">{{ $message }}</div>
               @enderror
@@ -266,22 +267,25 @@
               @enderror
             </div>
 
-            {{-- Bypass Approval Info Box --}}
+            {{-- Alur Tanda Tangan 3 Tahap Card --}}
             <div class="col-12 mt-4">
-              <div class="card bg-label-success border-0 p-3 shadow-none">
+              <div class="card bg-label-info border-0 p-3 shadow-none">
                 <div class="d-flex align-items-center flex-wrap gap-3">
                   <div class="avatar avatar-md flex-shrink-0">
-                    <span class="avatar-initial rounded-circle bg-success text-white">
+                    <span class="avatar-initial rounded-circle bg-info text-white">
                       <i class="ri-shield-check-line fs-4"></i>
                     </span>
                   </div>
                   <div class="flex-grow-1">
                     <div class="d-flex align-items-center gap-2 mb-1">
-                      <span class="badge bg-success">Bypass Approval (Auto-Close)</span>
-                      <span class="fw-semibold text-success small">Alat Langsung Aktif Kembali</span>
+                      <span class="badge bg-info">Verifikasi &amp; Tanda Tangan 3 Tahap</span>
+                      <span class="fw-semibold text-info small">Wajib Tanda Tangan Manual</span>
                     </div>
                     <p class="mb-0 text-dark small">
-                      Sertifikat dari vendor eksternal berakreditasi KAN/ISO 17025 langsung berstatus <b>COMPLETED</b> tanpa perlu dikirim ke atasan lagi. Riwayat langsung tersimpan otomatis di database riwayat alat.
+                      Sertifikat vendor akan digabung dengan lembar pengesahan untuk ditandatangani berurutan:
+                      1. <strong>{{ $technician?->employee?->name ?: $technician?->name }}</strong> (Penginput) &rarr;
+                      2. <strong>{{ $checker?->employee?->name ?: ($checker?->name ?: 'Checker belum diatur') }}</strong> (Checker) &rarr;
+                      3. <strong>{{ $approver?->employee?->name ?: ($approver?->name ?: 'Approver belum diatur') }}</strong> (Approver).
                     </p>
                   </div>
                 </div>
@@ -294,8 +298,8 @@
                 <i class="ri-close-line me-1"></i> Batal
               </a>
               <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm d-flex align-items-center gap-2">
-                <i class="ri-check-double-line"></i>
-                <span>Simpan Penerimaan &amp; Aktifkan Alat</span>
+                <i class="ri-quill-pen-line"></i>
+                <span>Simpan Sertifikat &amp; Lanjut ke Tanda Tangan</span>
               </button>
             </div>
 
@@ -308,6 +312,7 @@
 @endsection
 
 @section('page-script')
+<script src="{{ asset('js/kalibrasi-date.js') }}?v=20261127"></script>
 <script>
   // Dynamic card highlight based on selected radio
   function updateConclusionCards() {
@@ -331,16 +336,12 @@
   });
   updateConclusionCards();
 
-  // Next Due auto-calculation on calibration date change
+  // Next Due auto-calculation based on the tool's configured calibration interval
+  const toolIntervalMonths = {{ $alatUkur->effective_interval_months }};
   document.getElementById('calibration_date')?.addEventListener('change', function() {
     const val = this.value;
     if (val) {
-      const dt = new Date(val);
-      dt.setFullYear(dt.getFullYear() + 1);
-      const y = dt.getFullYear();
-      const m = String(dt.getMonth() + 1).padStart(2, '0');
-      const d = String(dt.getDate()).padStart(2, '0');
-      document.getElementById('next_due_date').value = `${y}-${m}-${d}`;
+      document.getElementById('next_due_date').value = window.addMonthsToIsoDate(val, toolIntervalMonths);
     }
   });
 

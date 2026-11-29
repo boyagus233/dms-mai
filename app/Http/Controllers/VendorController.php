@@ -49,6 +49,7 @@ class VendorController extends Controller
             'notes'         => 'nullable|string',
             'is_supplier'   => 'nullable|boolean',
             'is_customer'   => 'nullable|boolean',
+            'is_calibrator' => 'nullable|boolean',
             'status'        => 'required|in:0,1',
         ]);
 
@@ -66,6 +67,7 @@ class VendorController extends Controller
                 'notes'         => $request->notes,
                 'is_supplier'   => $request->has('is_supplier') ? 1 : 0,
                 'is_customer'   => $request->has('is_customer') ? 1 : 0,
+                'is_calibrator' => $request->has('is_calibrator') ? 1 : 0,
                 'status'        => (int) $request->status,
                 'created_by'    => Auth::id(),
             ]);
@@ -113,6 +115,7 @@ class VendorController extends Controller
             'notes'         => 'nullable|string',
             'is_supplier'   => 'nullable|boolean',
             'is_customer'   => 'nullable|boolean',
+            'is_calibrator' => 'nullable|boolean',
             'status'        => 'required|in:0,1',
         ]);
 
@@ -130,6 +133,7 @@ class VendorController extends Controller
                 'notes'         => $request->notes,
                 'is_supplier'   => $request->has('is_supplier') ? 1 : 0,
                 'is_customer'   => $request->has('is_customer') ? 1 : 0,
+                'is_calibrator' => $request->has('is_calibrator') ? 1 : 0,
                 'status'        => (int) $request->status,
                 'updated_by'    => Auth::id(),
             ]);
@@ -178,7 +182,7 @@ class VendorController extends Controller
         $callback = function () use ($vendors) {
             $file = fopen('php://output', 'w');
             fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
-            fputcsv($file, ['Company Code', 'Company Name', 'Official Name', 'Address', 'Postal Code', 'Phone', 'Fax', 'PIC Name', 'Email', 'Supplier', 'Customer', 'Status', 'Notes']);
+            fputcsv($file, ['Company Code', 'Company Name', 'Official Name', 'Address', 'Postal Code', 'Phone', 'Fax', 'PIC Name', 'Email', 'Supplier', 'Customer', 'Calibrator', 'Status', 'Notes']);
 
             foreach ($vendors as $v) {
                 fputcsv($file, [
@@ -193,6 +197,7 @@ class VendorController extends Controller
                     $v->email ?: '-',
                     $v->is_supplier ? 'Yes' : 'No',
                     $v->is_customer ? 'Yes' : 'No',
+                    $v->is_calibrator ? 'Yes' : 'No',
                     $v->status ? 'Active' : 'Inactive',
                     $v->notes ?: '-',
                 ]);

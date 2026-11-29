@@ -214,6 +214,7 @@
         width: '100%',
         placeholder: defaultPlaceholder,
         allowClear: !el.multiple && !!emptyOpt,
+        minimumResultsForSearch: el.classList.contains('searchable-select') ? 0 : 7,
         language: {
           noResults: function () {
             return 'Data tidak ditemukan';

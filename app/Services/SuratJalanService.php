@@ -594,8 +594,10 @@ class SuratJalanService
 
     private function sendMail(SuratJalan $sj, ?User $recipient, string $recipientName, User $actor, SuratJalanNotification $mail, array $meta): void
     {
-        $email = $recipient?->email ?: $recipient?->employee?->email;
-        $meta = array_merge($meta, ['recipient' => $recipientName, 'email' => $email]);
+        $realEmail = $recipient?->email ?: $recipient?->employee?->email;
+        $testTo = trim((string) config('mail.test_to'));
+        $email = $realEmail ?: ($testTo ?: null);
+        $meta = array_merge($meta, ['recipient' => $recipientName, 'email' => $email, 'test_redirect' => (bool) $testTo]);
 
         if (!$email) {
             $this->audit->log(SuratJalan::DOCUMENT_TYPE, $sj->id, DocumentAuditLogger::NOTIFICATION_SKIPPED,

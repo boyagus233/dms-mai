@@ -168,6 +168,8 @@ Route::middleware(['auth'])->group(function () {
 
 Route::middleware(['auth'])->prefix('kalibrasi')->name('kalibrasi.')->group(function () {
     Route::get('/', [KalibrasiController::class, 'index'])->name('index');
+    Route::get('/reviewers', [KalibrasiController::class, 'reviewers'])->name('reviewers');
+    Route::put('/reviewers', [KalibrasiController::class, 'updateReviewers'])->name('reviewers.update');
     Route::get('/internal/{alatUkur}', [KalibrasiController::class, 'createInternal'])->name('create-internal');
     Route::post('/internal/{alatUkur}', [KalibrasiController::class, 'storeInternal'])->name('store-internal');
     Route::post('/eksternal/{alatUkur}/mark', [KalibrasiController::class, 'markEksternal'])->name('mark-eksternal');

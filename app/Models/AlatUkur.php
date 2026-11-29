@@ -85,6 +85,30 @@ class AlatUkur extends Model
         ];
     }
 
+    public function getEffectiveIntervalMonthsAttribute(): int
+    {
+        return max(1, (int) ($this->calibration_interval_months ?: 12));
+    }
+
+    public function getIntervalLabelAttribute(): string
+    {
+        $months = $this->effective_interval_months;
+        if ($months % 12 === 0) {
+            $years = intdiv($months, 12);
+            return "{$years} Tahun ({$months} Bulan)";
+        }
+
+        return "{$months} Bulan";
+    }
+
+    /**
+     * Calculate next calibration due date using the tool's interval without end-of-month overflow.
+     */
+    public function calculateNextCalibrationDate(string|Carbon $fromDate): Carbon
+    {
+        return Carbon::parse($fromDate)->addMonthsNoOverflow($this->effective_interval_months);
+    }
+
     public function getPhotoUrlAttribute(): ?string
     {
         if (!$this->photo_path) {

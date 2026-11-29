@@ -7,63 +7,43 @@
   <div class="col-12">
     
     {{-- Top Navigation Tabs --}}
-    <div class="card mb-4 border-0 shadow-sm">
-      <div class="card-body p-2 d-flex flex-wrap gap-2 align-items-center justify-content-between">
-        <ul class="nav nav-pills flex-wrap gap-1">
-          <li class="nav-item">
-            <a class="nav-link active fw-bold" href="{{ route('kalibrasi.index') }}">
-              <i class="ri-alarm-warning-line me-1"></i> Perlu Kalibrasi
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.pending-return') }}">
-              <i class="ri-truck-line me-1"></i> Pending Return (Di Vendor)
-              @if($counts['pending_return'] > 0)
-                <span class="badge rounded-pill bg-danger ms-1">{{ $counts['pending_return'] }}</span>
-              @endif
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.approval-queue') }}">
-              <i class="ri-shield-check-line me-1"></i> Antrean Approval
-              @if($counts['pending_approval'] > 0)
-                <span class="badge rounded-pill bg-warning text-dark ms-1">{{ $counts['pending_approval'] }}</span>
-              @endif
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link fw-semibold" href="{{ route('kalibrasi.archive') }}">
-              <i class="ri-archive-line me-1"></i> Arsip Sah & Riwayat
-            </a>
-          </li>
-        </ul>
-      </div>
-    </div>
+    @include('content.kalibrasi._tabs', [
+      'activeTab'            => 'index',
+      'dueActionableCount'   => $counts['actionable'],
+      'pendingReturnCount'   => $counts['pending_return'],
+      'pendingApprovalCount' => $counts['pending_approval'],
+    ])
 
     {{-- Metrics Summary Cards --}}
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3">
         <div class="card border-0 shadow-sm text-center py-3">
-          <div class="text-muted small fw-semibold text-uppercase">Total Alat Terdaftar</div>
-          <h3 class="mb-0 fw-bold text-primary mt-1">{{ number_format($counts['total']) }}</h3>
+          <div class="text-muted small fw-semibold text-uppercase">Perlu Kalibrasi</div>
+          <h3 class="mb-0 fw-bold text-primary mt-1">{{ number_format($counts['actionable']) }}</h3>
+          <small class="text-muted mt-1">
+            dari <a href="{{ route('alat-ukur.index') }}" class="fw-semibold">{{ number_format($counts['total_all']) }} total alat</a>
+          </small>
         </div>
       </div>
       <div class="col-6 col-md-3">
         <div class="card border-0 shadow-sm text-center py-3 border-start border-danger border-4">
           <div class="text-danger small fw-semibold text-uppercase">Lewat Jatuh Tempo</div>
           <h3 class="mb-0 fw-bold text-danger mt-1">{{ number_format($counts['overdue']) }}</h3>
+          <small class="text-muted mt-1">Melewati jadwal ulang</small>
         </div>
       </div>
       <div class="col-6 col-md-3">
         <div class="card border-0 shadow-sm text-center py-3 border-start border-warning border-4">
           <div class="text-warning small fw-semibold text-uppercase">Jatuh Tempo &le; 30 Hari</div>
           <h3 class="mb-0 fw-bold text-warning mt-1">{{ number_format($counts['due_soon']) }}</h3>
+          <small class="text-muted mt-1">Segera jadwalkan kalibrasi</small>
         </div>
       </div>
       <div class="col-6 col-md-3">
-        <div class="card border-0 shadow-sm text-center py-3 border-start border-info border-4">
-          <div class="text-info small fw-semibold text-uppercase">Sedang di Luar (Vendor)</div>
-          <h3 class="mb-0 fw-bold text-info mt-1">{{ number_format($counts['pending_return']) }}</h3>
+        <div class="card border-0 shadow-sm text-center py-3 border-start border-secondary border-4">
+          <div class="text-secondary small fw-semibold text-uppercase">Belum Terjadwal</div>
+          <h3 class="mb-0 fw-bold text-secondary mt-1">{{ number_format($counts['unscheduled']) }}</h3>
+          <small class="text-muted mt-1">Belum pernah dikalibrasi</small>
         </div>
       </div>
     </div>
@@ -72,8 +52,8 @@
     <div class="card shadow-sm border-0">
       <div class="card-header border-bottom py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
         <div>
-          <h5 class="mb-0 fw-bold text-dark"><i class="ri-compass-3-line text-primary me-1"></i> Daftar Alat Ukur — Perlu Kalibrasi</h5>
-          <small class="text-muted">Diurutkan otomatis dari tanggal jatuh tempo kalibrasi terdekat</small>
+          <h5 class="mb-0 fw-bold text-dark"><i class="ri-alarm-warning-line text-primary me-1"></i> Daftar Alat Ukur &mdash; Perlu Kalibrasi</h5>
+          <small class="text-muted">Khusus alat yang overdue, jatuh tempo &le; 30 hari, belum terjadwal, atau sedang proses TTD. Alat dengan jadwal aman ada di tab <a href="{{ route('alat-ukur.index') }}">Daftar Alat Ukur</a>.</small>
         </div>
       </div>
 
@@ -95,10 +75,11 @@
           </div>
           <div class="col-6 col-md-3">
             <select name="due_filter" class="form-select" onchange="this.form.submit()">
-              <option value="">Semua Status Waktu</option>
+              <option value="">Semua Perlu Tindakan</option>
               <option value="overdue" @selected(request('due_filter') === 'overdue')>Lewat Jatuh Tempo (Overdue)</option>
               <option value="due_30" @selected(request('due_filter') === 'due_30')>Jatuh Tempo &le; 30 Hari</option>
-              <option value="safe" @selected(request('due_filter') === 'safe')>Jadwal Aman</option>
+              <option value="unscheduled" @selected(request('due_filter') === 'unscheduled')>Belum Terjadwal</option>
+              <option value="pending_approval" @selected(request('due_filter') === 'pending_approval')>Dalam Proses TTD</option>
             </select>
           </div>
           <div class="col-6 col-md-1">
@@ -179,13 +160,15 @@
                       <i class="ri-check-line me-1"></i> Barang Kembali
                     </a>
                   @elseif($tool->current_status === 'PENDING_APPROVAL')
-                    <span class="badge bg-warning text-dark mb-1 d-block"><i class="ri-time-line me-1"></i>Approval Atasan</span>
                     @php
-                      $activePending = $tool->kalibrasiRecords()->where('status', 'PENDING_APPROVAL')->first();
+                      $activePending = $tool->kalibrasiRecords->first();
                     @endphp
+                    <span class="badge bg-warning text-dark mb-1 d-block">
+                      <i class="ri-time-line me-1"></i>{{ $activePending?->status_badge['label'] ?: 'Menunggu TTD' }}
+                    </span>
                     @if($activePending)
                       <a href="{{ route('kalibrasi.preview', $activePending->id) }}" class="btn btn-xs btn-outline-primary w-100">
-                        <i class="ri-eye-line me-1"></i> Lihat Draf
+                        <i class="ri-eye-line me-1"></i> Lihat / Tanda Tangani
                       </a>
                     @endif
                   @else
@@ -238,8 +221,9 @@
             @empty
               <tr>
                 <td colspan="7" class="text-center py-5 text-muted">
-                  <i class="ri-inbox-line fs-2 d-block mb-2"></i>
-                  Tidak ada alat ukur yang sesuai dengan kriteria filter.
+                  <i class="ri-checkbox-circle-line fs-2 text-success d-block mb-2"></i>
+                  Tidak ada alat ukur yang perlu dikalibrasi saat ini. Lihat semua alat perusahaan di
+                  <a href="{{ route('alat-ukur.index') }}" class="fw-semibold">Daftar Alat Ukur</a>.
                 </td>
               </tr>
             @endforelse

@@ -47,7 +47,7 @@
               <span class="badge {{ $statusMeta['cls'] }}">{{ $statusMeta['label'] }}</span>
             </div>
             <h4 class="mb-1 fw-bold text-dark">{{ $alatUkur->name }}</h4>
-            <small class="text-muted">Area: <b>{{ $alatUkur->location ?: '-' }}</b> &bull; Interval Kalibrasi: <b>{{ $alatUkur->calibration_interval_months ?: 12 }} Bulan</b></small>
+            <small class="text-muted">Area: <b>{{ $alatUkur->location ?: '-' }}</b> &bull; Interval Kalibrasi: <b>{{ $alatUkur->interval_label }}</b></small>
           </div>
           <div class="text-md-end">
             <div class="small text-muted">Next Kalibrasi</div>

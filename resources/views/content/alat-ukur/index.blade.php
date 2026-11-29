@@ -6,6 +6,11 @@
 <div class="row">
   <div class="col-12">
 
+    {{-- Top Navigation Tabs (Modul Kalibrasi Terpadu) --}}
+    @include('content.kalibrasi._tabs', [
+      'activeTab' => 'alat-ukur',
+    ])
+
     {{-- Metrics Summary Cards --}}
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3">
@@ -38,9 +43,9 @@
       <div class="card-header border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <h5 class="card-title mb-0 fw-bold">
-            <i class="ri-compass-3-line text-primary me-1"></i> Master Data Alat Ukur
+            <i class="ri-compass-3-line text-primary me-1"></i> Daftar Semua Alat Ukur (Master Data)
           </h5>
-          <small class="text-muted">Kelola daftar master alat ukur (Create, Update, Delete &amp; Export)</small>
+          <small class="text-muted">Menampilkan seluruh alat ukur perusahaan (yang perlu maupun sudah dikalibrasi) &mdash; Create, Update, Delete &amp; Export</small>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
           <a href="{{ route('alat-ukur.export', request()->query()) }}" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm">

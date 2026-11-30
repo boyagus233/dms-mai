@@ -194,11 +194,12 @@ class SuratJalanService
 
     private function syncSigners(SuratJalan $sj, User $creator, array $data): void
     {
-        // Kotak 3 (Pemeriksa) tidak ditujukan ke 1 orang: milik seluruh member HR-GA.
+        // Template rev: tanda tangan digital hanya User (1) -> Atasan User (2) -> HR GA (3).
+        // Kotak 3 tidak ditujukan ke 1 orang: milik seluruh member HR-GA.
+        // Vendor & Security ditandatangani basah di kertas (tidak ada slot di sistem).
         $assignments = [
             1 => $creator->id,
             2 => (int) $data['signer_2'],
-            4 => (int) $data['signer_4'],
         ];
         $pemeriksaDept = $this->pemeriksaDepartement();
         $this->ensure((bool) $pemeriksaDept, 'Departemen Pemeriksa (HR-GA) tidak ditemukan di master departemen.');
@@ -274,7 +275,7 @@ class SuratJalanService
             $sj->signers()->where('step', 2)->update(['status' => SuratJalanSigner::STATUS_PENDING]);
 
             $this->audit->log(SuratJalan::DOCUMENT_TYPE, $sj->id, DocumentAuditLogger::SUBMITTED_SIGNED,
-                "Dokumen {$sj->sj_no} di-submit & stamp Diserahkan terpasang",
+                "Dokumen {$sj->sj_no} di-submit & tanda tangan User terpasang",
                 ['sj_no' => $sj->sj_no, 'slot' => 'DISERAHKAN', 'stamp_type' => $first->stamp_type], $user);
         });
 
@@ -295,7 +296,7 @@ class SuratJalanService
 
         DB::transaction(function () use ($sj, $user, $padDataUrl, $saveToProfile, &$completed, &$nextStep) {
             $locked = SuratJalan::whereKey($sj->id)->lockForUpdate()->first();
-            $this->ensure($locked->status === SuratJalan::STATUS_IN_PROGRESS, 'Dokumen tidak dalam proses approval.');
+            $this->ensure($locked->status === SuratJalan::STATUS_IN_PROGRESS, $this->closedMessage($sj, $user));
 
             $signer = $sj->signers()->where('status', SuratJalanSigner::STATUS_PENDING)->lockForUpdate()->first();
             // Data signer terbaru (setelah lock) agar 2 member HR-GA yang menekan bersamaan tidak sama-sama lolos.
@@ -350,7 +351,7 @@ class SuratJalanService
     {
         DB::transaction(function () use ($sj, $user, $reason) {
             $locked = SuratJalan::whereKey($sj->id)->lockForUpdate()->first();
-            $this->ensure($locked->status === SuratJalan::STATUS_IN_PROGRESS, 'Dokumen tidak dalam proses approval.');
+            $this->ensure($locked->status === SuratJalan::STATUS_IN_PROGRESS, $this->closedMessage($sj, $user));
 
             $signer = $sj->signers()->where('status', SuratJalanSigner::STATUS_PENDING)->lockForUpdate()->first();
             $sj->setRelation('signers', $sj->signers()->get());
@@ -528,6 +529,18 @@ class SuratJalanService
     /* ---------------------------------------------------------------------
      |  Notifikasi email
      * ------------------------------------------------------------------- */
+
+    /**
+     * Pesan bila dokumen sudah tidak dalam proses approval. Karena HR GA kini langkah terakhir,
+     * member HR-GA yang terlambat menekan perlu tahu siapa yang sudah menandatangani.
+     */
+    private function closedMessage(SuratJalan $sj, User $user): string
+    {
+        $sj->setRelation('signers', $sj->signers()->get());
+        $msg = $this->notYourTurnMessage($sj, $user);
+
+        return str_starts_with($msg, 'Kotak ') ? $msg : 'Dokumen tidak dalam proses approval.';
+    }
 
     /** Pesan bila user tidak berhak; khusus kotak grup yang sudah diambil member lain. */
     private function notYourTurnMessage(SuratJalan $sj, User $user): string

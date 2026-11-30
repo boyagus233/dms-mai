@@ -8,8 +8,9 @@ use TCPDF;
 
 /**
  * Generator PDF:
- *  1. Surat Jalan resmi: 1 kertas A4 berisi 2 format — atas Surat Jalan (4 kotak TTD berisi
- *     image stamp / QR stamp), bawah template yang sama untuk pengecekan security (tanpa inputan)
+ *  1. Surat Jalan resmi sesuai "Template surat jalan rev" (P-S06-31/F1): 1 kertas A4 berisi
+ *     2 salinan identik (1 untuk vendor, 1 disimpan security). Kotak User / Atasan User / HR GA
+ *     berisi tanda tangan digital; Vendor & Security ditandatangani manual di kertas.
  *  2. Audit History (on-demand, dari tabel document_audit_logs)
  */
 class SuratJalanPdfService
@@ -22,51 +23,47 @@ class SuratJalanPdfService
     private const CONTENT_W = 186;           // 210 - 12 - 12
     private const FOOTER_H = 14;             // area footer (catatan + nomor halaman)
 
-    // --- Surat Jalan: 1 kertas A4 berisi 2 format (feedback MAI #3) ---
-    // Format 1 (atas)  : template Surat Jalan (dibawa vendor setelah TTD basah).
-    // Format 2 (bawah) : template yang sama untuk pengecekan security, tanpa inputan.
-    private const HALF_H = 148.5;            // batas potong = setengah A4
-    private const HALF_PAD_TOP = 5;          // jarak atas tiap format
-    private const SIG_BLOCK_H = 44;          // tanggal + 4 kotak TTD + keterangan lembar (format 1)
-    private const TABLE_HEAD_H = 6;
-    private const ROW_MIN_H = 5.2;
-    private const COLS = [12, 86, 28, 60];   // NO, JENIS BARANG, QTY, KETERANGAN
+    // --- Surat Jalan: template "Template surat jalan rev" (P-S06-31/F1) ---
+    // 1 kertas A4 berisi 2 salinan identik (atas & bawah) dipisah garis "Potong disini":
+    // 1 salinan untuk vendor, 1 disimpan security. Ukuran diturunkan dari lebar kolom Excel template.
+    private const HALF_H = 148.5;            // setengah A4 = posisi garis potong
+    private const FRAME_X = 10;              // bingkai kolom A..I
+    private const FRAME_W = 190;
+    private const FRAME_TOP = 4;             // jarak bingkai dari batas atas setengah halaman
+    private const FRAME_H = 140.5;
+    private const TABLE_X = 16.74;           // tabel mulai kolom B
+    private const COLS = [8.78, 85.61, 29.63, 59.24];   // No | Jenis Barang (C..F) | Jumlah (G) | Keterangan (H..I)
+    private const SIGN_X = 50.86;            // kotak tanda tangan mulai kolom D
+    private const TABLE_HEAD_H = 5.5;
+    private const ROW_MIN_H = 5.3;
+    private const ROWS_AREA_H = 8 * 5.3;     // 8 baris barang seperti template
 
     public function __construct(private SuratJalanService $service)
     {
     }
 
     /* =====================================================================
-     |  1. PDF SURAT JALAN — 1 kertas, 2 format (atas: Surat Jalan, bawah: Security)
+     |  1. PDF SURAT JALAN — 1 kertas, 2 salinan identik (vendor & security)
      * =================================================================== */
 
     public function suratJalan(SuratJalan $sj): string
     {
         $sj->loadMissing(['items', 'signers', 'departement', 'creator']);
 
-        $pdf = $this->newPdf('Surat Jalan ' . ($sj->sj_no ?? 'DRAFT'), sprintf(
-            'Dokumen elektronik %s.  Doc ID: %s', config('app.name'), $sj->uuid
-        ));
+        $pdf = $this->newPdf(config('surat_jalan.title') . ' ' . ($sj->sj_no ?? 'DRAFT'), '');
+        $pdf->setPrintFooter(false);          // template tidak memiliki footer
         $pdf->SetAutoPageBreak(false);
-
-        // Tinggi area isi tabel per format (sama untuk format 1 & 2 agar kedua format identik).
         $pdf->AddPage();
-        $tableTop = $this->measureTableTop($pdf, $sj);
-        $tableBottom = self::HALF_H - 3 - self::SIG_BLOCK_H;
-        $chunks = $this->chunkItems($pdf, $sj, $tableBottom - ($tableTop + self::TABLE_HEAD_H));
 
+        $chunks = $this->chunkItems($pdf, $sj);
         foreach ($chunks as $i => $items) {
             if ($i > 0) {
                 $pdf->AddPage();
             }
             $page = [$i + 1, count($chunks)];
-
-            // Format 1 — Surat Jalan
-            $this->drawFormat($pdf, $sj, $items, 0, true, 'LEMBAR VENDOR', $page);
-            // Garis potong
-            $this->drawCutLine($pdf, self::HALF_H);
-            // Format 2 — pengecekan security (template sama, tanpa inputan)
-            $this->drawFormat($pdf, $sj, $items, self::HALF_H, false, 'LEMBAR SECURITY', $page);
+            $this->drawCopy($pdf, $sj, $items, 0, $page);              // salinan atas
+            $this->drawCutLine($pdf, self::HALF_H);                    // garis potong
+            $this->drawCopy($pdf, $sj, $items, self::HALF_H, $page);   // salinan bawah (identik)
         }
 
         if ($sj->status !== SuratJalan::STATUS_COMPLETED) {
@@ -78,42 +75,154 @@ class SuratJalanPdfService
     }
 
     /**
-     * Gambar satu format (setengah halaman) mulai dari $y0.
+     * Satu salinan Surat Jalan di setengah halaman mulai $y0.
      *
      * @param array{0:int,1:int} $page [halaman ke, total halaman]
      */
-    private function drawFormat(TCPDF $pdf, SuratJalan $sj, $items, float $y0, bool $withSignatures, string $copyLabel, array $page): void
+    private function drawCopy(TCPDF $pdf, SuratJalan $sj, array $items, float $y0, array $page): void
     {
-        $y = $this->drawCompactLetterhead($pdf, $y0 + self::HALF_PAD_TOP, $copyLabel);
-        $y = $this->drawCompactHeader($pdf, $sj, $y + 1.5, $page);
-        $tableBottom = $y0 + self::HALF_H - 3 - self::SIG_BLOCK_H;
-        $this->drawCompactTable($pdf, $items, $y + 2, $tableBottom);
+        $fy = $y0 + self::FRAME_TOP;
+        $frameBottom = $fy + self::FRAME_H;
+        $right = self::FRAME_X + self::FRAME_W;
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->SetDrawColor(0, 0, 0);
 
-        if ($withSignatures) {
-            $this->drawCompactSignatures($pdf, $sj, $tableBottom + 1.5);
+        // Bingkai
+        $pdf->SetLineWidth(0.5);
+        $pdf->Rect(self::FRAME_X, $fy, self::FRAME_W, self::FRAME_H);
+        $pdf->SetLineWidth(0.2);
+
+        // Kop (gambar utuh dari template)
+        $kop = public_path(config('surat_jalan.company.kop_image', ''));
+        if (is_file($kop)) {
+            $pdf->Image($kop, 29, $fy + 3, 130, 0, '', '', '', true, 300);
+        } else {
+            $pdf->SetFont('times', 'B', 14);
+            $pdf->SetXY(self::FRAME_X, $fy + 10);
+            $pdf->Cell(self::FRAME_W, 8, config('surat_jalan.company.name'), 0, 0, 'C');
+        }
+
+        // Judul: Surat Jalan Keluar (P-S06-31/F1)
+        $pdf->SetFont('times', 'B', 11);
+        $pdf->SetXY(self::TABLE_X, $fy + 34);
+        $pdf->Cell($right - self::TABLE_X, 6, config('surat_jalan.title') . ' (' . config('surat_jalan.form_code') . ')', 0, 0, 'C');
+
+        // Kiri: Att. (nama vendor dari sistem)
+        $pdf->SetFont('times', 'B', 9.5);
+        $pdf->MultiCell(self::SIGN_X + 15.3 - self::TABLE_X, 4.3, 'Att. : ' . $sj->kepada, 0, 'L', false, 1, self::TABLE_X, $fy + 43);
+
+        // Kanan (kolom G..I): Nomor, No. Polisi (manual), Status Barang (otomatis)
+        $rx = 111.14;
+        $rw = $right - $rx - 1;
+        $no = $sj->sj_no ?? '( DRAFT )';
+        if ($page[1] > 1) {
+            $no .= "  (Hal. {$page[0]}/{$page[1]})";
+        }
+        $pdf->SetFont('helvetica', 'B', 8);
+        $pdf->SetXY($rx, $fy + 42.5);
+        $pdf->Cell($rw, 4.3, 'Nomor surat jalan : ' . $no, 0, 0, 'L');
+
+        $pdf->SetFont('times', 'B', 9);
+        $pdf->SetXY($rx, $fy + 47);
+        $label = 'Nomor Polis Kendaraan : ';
+        $pdf->Cell($pdf->GetStringWidth($label) + 0.5, 4.3, $label, 0, 0, 'L');
+        $lineX = $pdf->GetX();
+        $pdf->SetLineStyle(['width' => 0.2, 'dash' => '0.6,0.8', 'color' => [0, 0, 0]]);
+        $pdf->Line($lineX, $fy + 50.6, $right - 4, $fy + 50.6);      // diisi tangan
+        $pdf->SetLineStyle(['width' => 0.2, 'dash' => 0, 'color' => [0, 0, 0]]);
+
+        $pdf->SetXY($rx, $fy + 51.5);
+        $pdf->Cell($rw, 4.3, 'Status Barang : ' . $sj->statusBarangLabel(), 0, 0, 'L');
+
+        // Tabel barang
+        $ty = $fy + 58;
+        $this->drawItemsTable($pdf, $items, $ty, $ty + self::TABLE_HEAD_H + self::ROWS_AREA_H);
+
+        // Tanggal & kotak tanda tangan (rapat ke bawah bingkai seperti template)
+        $nameH = 4.5;
+        $headH = 4.5;
+        $stampH = 17;
+        $by = $frameBottom - ($headH + $stampH + $nameH);
+
+        $pdf->SetFont('times', 'B', 7.5);
+        $pdf->SetXY(self::SIGN_X, $by - 4.2);
+        $pdf->Cell($right - self::SIGN_X - 0.5, 3.6, $sj->location . ', ' . ($sj->sj_date ?? now())->format('d-m-Y'), 0, 0, 'R');
+
+        $this->drawSignBoxes($pdf, $sj, $by, $headH, $stampH, $nameH);
+    }
+
+    /** Tabel No | Jenis Barang | Jumlah | Keterangan + baris kosong sampai $bottom. */
+    private function drawItemsTable(TCPDF $pdf, array $items, float $y, float $bottom): void
+    {
+        $pdf->SetFont('times', 'B', 10);
+        $x = self::TABLE_X;
+        foreach (['No', 'Jenis Barang', 'Jumlah', 'Keterangan'] as $i => $label) {
+            $pdf->MultiCell(self::COLS[$i], self::TABLE_HEAD_H, $label, 1, $i === 0 ? 'L' : 'C', false, 0, $x, $y, true, 0, false, true, self::TABLE_HEAD_H, 'M');
+            $x += self::COLS[$i];
+        }
+        $y += self::TABLE_HEAD_H;
+
+        $pdf->SetFont('times', '', 9);
+        foreach ($items as $item) {
+            $h = $this->rowHeight($pdf, $item);
+            $x = self::TABLE_X;
+            foreach ($this->rowCells($item) as $i => $text) {
+                $align = $i === 0 || $i === 2 ? 'C' : 'L';
+                $pdf->MultiCell(self::COLS[$i], $h, $text, 1, $align, false, 0, $x, $y, true, 0, false, true, $h, 'M');
+                $x += self::COLS[$i];
+            }
+            $y += $h;
+        }
+
+        while ($y + self::ROW_MIN_H <= $bottom + 0.01) {
+            $x = self::TABLE_X;
+            foreach (self::COLS as $w) {
+                $pdf->Rect($x, $y, $w, self::ROW_MIN_H);
+                $x += $w;
+            }
+            $y += self::ROW_MIN_H;
         }
     }
 
-    /** Posisi Y awal tabel (dipakai untuk menghitung kapasitas baris per format). */
-    private function measureTableTop(TCPDF $pdf, SuratJalan $sj): float
+    /** Kotak tanda tangan: digital (User, Atasan User, HR GA [+ step lama]) lalu manual (Vendor, Security). */
+    private function drawSignBoxes(TCPDF $pdf, SuratJalan $sj, float $y, float $headH, float $stampH, float $nameH): void
     {
-        $pdf->startTransaction();
-        $y = $this->drawCompactLetterhead($pdf, self::HALF_PAD_TOP, '');
-        $y = $this->drawCompactHeader($pdf, $sj, $y + 1.5, [1, 1]);
-        $pdf->rollbackTransaction(true);   // true = pulihkan objek ini (hasil ukur tidak ikut tercetak)
+        $slots = config('surat_jalan.slots');
+        $boxes = [];
+        foreach ($sj->printSteps() as $step) {
+            $boxes[] = ['label' => $slots[$step]['label'] ?? (string) $step, 'signer' => $sj->signerForStep($step)];
+        }
+        foreach (config('surat_jalan.manual_boxes', []) as $label) {
+            $boxes[] = ['label' => $label, 'signer' => null];
+        }
 
-        return $y + 2;
+        $w = (self::FRAME_X + self::FRAME_W - self::SIGN_X) / count($boxes);
+        foreach ($boxes as $i => $box) {
+            $x = self::SIGN_X + $i * $w;
+            $pdf->SetFont('times', 'B', 7.5);
+            $pdf->MultiCell($w, $headH, $box['label'], 1, 'C', false, 0, $x, $y, true, 0, false, true, $headH, 'M', true);
+
+            $pdf->Rect($x, $y + $headH, $w, $stampH);
+            if ($box['signer']) {
+                $this->drawStamp($pdf, $sj, $box['signer'], $x, $y + $headH, $w, $stampH);
+            }
+
+            $pdf->SetFont('times', 'B', 7);
+            $name = $box['signer'] ? $box['signer']->signer_name : '';
+            $pdf->MultiCell($w, $nameH, $name, 1, 'C', false, 0, $x, $y + $headH + $stampH, true, 0, false, true, $nameH, 'M', true);
+        }
+        $pdf->SetTextColor(0, 0, 0);
     }
 
-    /** Bagi item ke beberapa halaman sesuai tinggi area tabel yang tersedia. */
-    private function chunkItems(TCPDF $pdf, SuratJalan $sj, float $available): array
+    /** Bagi item ke beberapa kertas sesuai area 8 baris per salinan. */
+    private function chunkItems(TCPDF $pdf, SuratJalan $sj): array
     {
-        $pdf->SetFont('helvetica', '', 8);
+        $pdf->SetFont('times', '', 9);
         $chunks = [[]];
         $used = 0;
         foreach ($sj->items as $item) {
             $h = $this->rowHeight($pdf, $item);
-            if ($used + $h > $available && !empty($chunks[count($chunks) - 1])) {
+            if ($used + $h > self::ROWS_AREA_H + 0.01 && !empty($chunks[count($chunks) - 1])) {
                 $chunks[] = [];
                 $used = 0;
             }
@@ -134,219 +243,22 @@ class SuratJalanPdfService
         foreach ($this->rowCells($item) as $i => $text) {
             $lines = max($lines, $pdf->getNumLines($text, self::COLS[$i] - 2));
         }
-        return max(self::ROW_MIN_H, $lines * 3.4 + 1.8);
+        return max(self::ROW_MIN_H, $lines * 3.6 + 1.7);
     }
 
-    /** Kop surat versi ringkas (setengah halaman) + label lembar di pojok kanan atas. */
-    private function drawCompactLetterhead(TCPDF $pdf, float $top, string $copyLabel): float
-    {
-        $company = config('surat_jalan.company');
-        $logo = public_path($company['logo']);
-        $textX = self::M_LEFT;
-        $labelW = 38;
-
-        $pdf->SetTextColor(20, 20, 20);
-        if ($copyLabel !== '') {
-            $pdf->SetFont('helvetica', 'B', 7.5);
-            $pdf->SetFillColor(235, 235, 235);
-            $pdf->SetXY(self::PAGE_W - self::M_RIGHT - $labelW, $top - 1);
-            $pdf->Cell($labelW, 4.5, $copyLabel, 1, 0, 'C', true);
-        }
-        if (!empty($company['tagline'])) {
-            $pdf->SetFont('helvetica', 'I', 6);
-            $pdf->SetXY(self::M_LEFT + $labelW, $top);
-            $pdf->Cell(self::CONTENT_W - 2 * $labelW, 3, $company['tagline'], 0, 1, 'C');
-            $top += 3.2;
-        }
-
-        if (is_file($logo)) {
-            $pdf->Image($logo, self::M_LEFT, $top + 0.5, 24, 11, '', '', '', true, 300, '', false, false, 0, 'LM');
-            $textX = self::M_LEFT + 26;
-        }
-
-        $pdf->SetFont('helvetica', 'B', 11);
-        $pdf->SetXY($textX, $top);
-        $pdf->Cell(0, 4.8, $company['name'], 0, 1);
-        $pdf->SetFont('helvetica', '', 6.5);
-        $pdf->SetX($textX);
-        $pdf->MultiCell(self::CONTENT_W - ($textX - self::M_LEFT), 2.8,
-            trim($company['address'] . ($company['phone'] ? "\nTelp : " . $company['phone'] : '')), 0, 'L');
-
-        $lineY = max($top + 12, $pdf->GetY() + 1);
-        $pdf->SetLineWidth(0.5);
-        $pdf->Line(self::M_LEFT, $lineY, self::PAGE_W - self::M_RIGHT, $lineY);
-        $pdf->SetLineWidth(0.2);
-        $pdf->Line(self::M_LEFT, $lineY + 0.7, self::PAGE_W - self::M_RIGHT, $lineY + 0.7);
-
-        return $lineY + 0.7;
-    }
-
-    /** Judul, NO, Kepada, No. Kend & checklist kategori (versi ringkas). */
-    private function drawCompactHeader(TCPDF $pdf, SuratJalan $sj, float $y, array $page): float
-    {
-        $leftW = 120;
-        $boxX = self::M_LEFT + $leftW + 4;
-        $boxW = self::CONTENT_W - $leftW - 4;
-
-        // Judul + nomor
-        $pdf->SetFont('helvetica', 'B', 14);
-        $pdf->SetXY(self::M_LEFT, $y + 0.5);
-        $pdf->Cell($leftW, 6.5, 'SURAT JALAN', 0, 1, 'C');
-        $titleW = $pdf->GetStringWidth('SURAT JALAN');
-        $pdf->SetLineWidth(0.35);
-        $pdf->Line(self::M_LEFT + ($leftW - $titleW) / 2, $y + 6.8, self::M_LEFT + ($leftW + $titleW) / 2, $y + 6.8);
-        $pdf->SetLineWidth(0.2);
-
-        $pdf->SetFont('helvetica', 'B', 9);
-        $pdf->SetXY(self::M_LEFT, $y + 7.5);
-        $no = 'NO : ' . ($sj->sj_no ?? '( DRAFT )');
-        if ($page[1] > 1) {
-            $no .= "   (Hal. {$page[0]}/{$page[1]})";
-        }
-        $pdf->Cell($leftW, 4.5, $no, 0, 1, 'C');
-
-        // Kepada & No. Kend
-        $kepadaTipe = config('surat_jalan.kepada_tipe.' . $sj->kepada_tipe);
-        $ly = $y + 13.5;
-        foreach ([['Kepada', $sj->kepada . ($kepadaTipe ? " ({$kepadaTipe})" : '')], ['No. Kend', $sj->no_kendaraan ?: '-']] as [$label, $value]) {
-            $pdf->SetXY(self::M_LEFT, $ly);
-            $pdf->SetFont('helvetica', '', 8.5);
-            $pdf->Cell(17, 4.5, $label, 0, 0, 'L');
-            $pdf->Cell(3, 4.5, ':', 0, 0, 'L');
-            $pdf->SetFont('helvetica', 'B', 8.5);
-            $pdf->MultiCell($leftW - 20, 4.5, $value, 'B', 'L', false, 1, '', '', true, 0, false, true, 4.5, 'M', true);
-            $ly += 5.5;
-        }
-
-        // Checklist kategori
-        $selected = (array) $sj->kategori;
-        $pdf->SetFont('helvetica', 'B', 7.5);
-        $pdf->SetFillColor(240, 240, 240);
-        $pdf->SetXY($boxX, $y);
-        $pdf->Cell($boxW, 4.5, 'Keperluan / Tujuan Barang', 1, 1, 'C', true);
-        $cy = $y + 4.5;
-        foreach (config('surat_jalan.kategori') as $code => $label) {
-            $checked = in_array($code, $selected, true);
-            $text = $label . ($code === 'LAIN_LAIN' && $checked && $sj->kategori_lain ? ': ' . $sj->kategori_lain : '');
-            $pdf->Rect($boxX + 1.5, $cy + 0.8, 2.6, 2.6);
-            if ($checked) {
-                $pdf->SetLineWidth(0.45);
-                $pdf->Line($boxX + 1.9, $cy + 2.1, $boxX + 2.6, $cy + 3.1);
-                $pdf->Line($boxX + 2.6, $cy + 3.1, $boxX + 3.9, $cy + 1.1);
-                $pdf->SetLineWidth(0.2);
-            }
-            $pdf->SetFont('helvetica', $checked ? 'B' : '', 7.2);
-            $pdf->MultiCell($boxW - 6, 3.4, $text, 0, 'L', false, 1, $boxX + 5.5, $cy + 0.3, true, 0, false, true, 3.4, 'M', true);
-            $cy += 3.5;
-        }
-        $pdf->Rect($boxX, $y + 4.5, $boxW, $cy - $y - 4.5 + 0.8);
-
-        return max($ly, $cy + 0.8);
-    }
-
-    /** Tabel NO / JENIS BARANG / QTY / KETERANGAN + baris kosong sampai $bottom (meniru form bergaris). */
-    private function drawCompactTable(TCPDF $pdf, $items, float $y, float $bottom): void
-    {
-        $pdf->SetFont('helvetica', 'B', 8);
-        $pdf->SetFillColor(235, 235, 235);
-        $x = self::M_LEFT;
-        foreach (['NO', 'JENIS BARANG', 'QTY', 'KETERANGAN'] as $i => $label) {
-            $pdf->MultiCell(self::COLS[$i], self::TABLE_HEAD_H, $label, 1, 'C', true, 0, $x, $y, true, 0, false, true, self::TABLE_HEAD_H, 'M');
-            $x += self::COLS[$i];
-        }
-        $y += self::TABLE_HEAD_H;
-
-        $pdf->SetFont('helvetica', '', 8);
-        foreach ($items as $item) {
-            $h = $this->rowHeight($pdf, $item);
-            $x = self::M_LEFT;
-            foreach ($this->rowCells($item) as $i => $text) {
-                $align = $i === 0 ? 'C' : ($i === 2 ? 'R' : 'L');
-                $pdf->MultiCell(self::COLS[$i], $h, $text, 1, $align, false, 0, $x, $y, true, 0, false, true, $h, 'M');
-                $x += self::COLS[$i];
-            }
-            $y += $h;
-        }
-
-        while ($y + self::ROW_MIN_H <= $bottom + 0.01) {
-            $x = self::M_LEFT;
-            foreach (self::COLS as $w) {
-                $pdf->Rect($x, $y, $w, self::ROW_MIN_H);
-                $x += $w;
-            }
-            $y += self::ROW_MIN_H;
-        }
-    }
-
-    /** "Karawang, tgl" + 4 kotak tanda tangan + keterangan lembar (format 1). */
-    private function drawCompactSignatures(TCPDF $pdf, SuratJalan $sj, float $y): void
-    {
-        $w = self::CONTENT_W / 4;
-        $labelH = 4.5;
-        $stampH = 16;
-        $nameH = 3.8;
-        $infoH = 3.2;
-
-        $pdf->SetFont('helvetica', '', 8.5);
-        $pdf->SetTextColor(20, 20, 20);
-        $pdf->SetXY(self::M_LEFT, $y);
-        $pdf->Cell(self::CONTENT_W, 4, $sj->location . ', ' . ($sj->sj_date ?? now())->format('d-m-Y'), 0, 0, 'R');
-        $y += 4.5;
-
-        $slots = config('surat_jalan.slots');
-        foreach (array_values(config('surat_jalan.slot_layout', array_keys($slots))) as $col => $step) {
-            $slot = $slots[$step];
-            $x = self::M_LEFT + $col * $w;
-            $signer = $sj->signerForStep($step);
-
-            $pdf->SetFont('helvetica', 'B', 8);
-            $pdf->SetFillColor(235, 235, 235);
-            $pdf->SetTextColor(20, 20, 20);
-            $pdf->MultiCell($w, $labelH, $slot['label'], 1, 'C', true, 0, $x, $y, true, 0, false, true, $labelH, 'M');
-
-            $sy = $y + $labelH;
-            $pdf->Rect($x, $sy, $w, $stampH);
-            $this->drawStamp($pdf, $sj, $signer, $x, $sy, $w, $stampH);
-
-            $ny = $sy + $stampH;
-            $pdf->SetFont('helvetica', 'B', 7);
-            $name = $signer ? '( ' . $signer->signer_name . ' )' : '(                    )';
-            $pdf->MultiCell($w, $nameH, $name, 'LR', 'C', false, 0, $x, $ny, true, 0, false, true, $nameH, 'M', true);
-
-            $pdf->SetFont('helvetica', '', 6.3);
-            $pdf->MultiCell($w, $infoH, $signer?->signer_position ?: $slot['role'], 'LR', 'C', false, 0, $x, $ny + $nameH, true, 0, false, true, $infoH, 'M', true);
-
-            $date = $signer && $signer->isSigned() ? $signer->signed_at->format('d-m-Y H:i:s') : 'Tgl: ...................';
-            $pdf->MultiCell($w, $infoH, $date, 'LRB', 'C', false, 0, $x, $ny + $nameH + $infoH, true, 0, false, true, $infoH, 'M', true);
-        }
-        $pdf->SetTextColor(20, 20, 20);
-
-        // Keterangan distribusi lembar (sesuai template form fisik)
-        $ly = $y + $labelH + $stampH + $nameH + 2 * $infoH + 0.8;
-        $pdf->SetFont('helvetica', '', 6.3);
-        foreach (config('surat_jalan.lembar', []) as $lembar => $penerima) {
-            $pdf->SetXY(self::M_LEFT, $ly);
-            $pdf->Cell(13, 2.6, $lembar, 0, 0, 'L');
-            $pdf->Cell(60, 2.6, ': ' . $penerima, 0, 0, 'L');
-            $ly += 2.6;
-        }
-    }
-
-    /** Garis potong putus-putus di antara format 1 dan format 2. */
+    /** Garis potong putus-putus + gunting + "Potong disini" di antara 2 salinan. */
     private function drawCutLine(TCPDF $pdf, float $y): void
     {
-        $pdf->SetLineStyle(['width' => 0.3, 'dash' => '2,1.5', 'color' => [120, 120, 120]]);
-        $pdf->Line(4, $y, self::PAGE_W - 4, $y);
-        $pdf->SetLineStyle(['width' => 0.2, 'dash' => 0, 'color' => [30, 30, 30]]);
+        $pdf->SetFont('times', 'I', 7);
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->SetXY(self::FRAME_X, $y - 1.8);
+        $pdf->Cell(15, 3.6, 'Potong disini', 0, 0, 'L');
+        $pdf->SetFont('zapfdingbats', '', 8);
+        $pdf->Cell(4, 3.6, '"', 0, 0, 'C');   // ✂ (ZapfDingbats)
 
-        $pdf->SetFont('helvetica', 'I', 6);
-        $pdf->SetTextColor(110, 110, 110);
-        $pdf->SetFillColor(255, 255, 255);
-        $label = '  potong / sobek di sini  ';
-        $w = $pdf->GetStringWidth($label) + 2;
-        $pdf->SetXY((self::PAGE_W - $w) / 2, $y - 1.6);
-        $pdf->Cell($w, 3.2, $label, 0, 0, 'C', true);
-        $pdf->SetTextColor(20, 20, 20);
+        $pdf->SetLineStyle(['width' => 0.45, 'dash' => '3,1,1,1', 'color' => [0, 0, 0]]);
+        $pdf->Line(self::FRAME_X + 19.5, $y, self::FRAME_X + self::FRAME_W, $y);
+        $pdf->SetLineStyle(['width' => 0.2, 'dash' => 0, 'color' => [0, 0, 0]]);
     }
 
     /** Kop surat ukuran penuh (dipakai PDF Audit History). */
@@ -410,18 +322,36 @@ class SuratJalanPdfService
             return;
         }
 
-        // QR stamp: QR di kiri + ringkasan teks di kanan
-        $qr = $h - 2 * $pad;
-        $pdf->write2DBarcode($signer->qrPayload($sj), 'QRCODE,M', $x + $pad, $y + $pad, $qr, $qr,
+        // QR stamp: QR di kiri + ringkasan teks di kanan. Ukuran QR & huruf menyesuaikan lebar kotak
+        // agar teks tidak terpotong pada kotak sempit (template rev: 5 kotak berjajar).
+        $qr = min($h - 2 * $pad, $w * 0.45);
+        $pdf->write2DBarcode($signer->qrPayload($sj), 'QRCODE,M', $x + $pad, $y + ($h - $qr) / 2, $qr, $qr,
             ['border' => false, 'padding' => 0, 'fgcolor' => [0, 0, 0], 'bgcolor' => false], 'N');
         $tx = $x + $pad + $qr + 1;
-        $pdf->SetFont('helvetica', 'B', 6);
+        $tw = $x + $w - $tx - 0.8;
+        $date = $signer->signed_at->format('d-m-Y');
+        $time = $signer->signed_at->format('H:i:s');
+
+        $bold = 6;
+        $pdf->SetFont('helvetica', 'B', $bold);
+        while ($bold > 3.5 && $pdf->GetStringWidth('DIGITALLY') > $tw) {
+            $pdf->SetFont('helvetica', 'B', $bold -= 0.25);
+        }
+        $small = min(5.5, $bold);
+        $pdf->SetFont('helvetica', '', $small);
+        while ($small > 3.5 && $pdf->GetStringWidth($date) > $tw) {
+            $pdf->SetFont('helvetica', '', $small -= 0.25);
+        }
+
+        $lineB = $bold * 0.45;
+        $lineS = $small * 0.45;
+        $ty = $y + ($h - (2 * $lineB + 2 * $lineS + 0.5)) / 2;
+        $pdf->SetFont('helvetica', 'B', $bold);
         $pdf->SetTextColor(22, 101, 52);
-        $pdf->MultiCell($w - $qr - 2 * $pad - 1, 3, "DIGITALLY\nSIGNED", 0, 'L', false, 1, $tx, $y + $pad + 1);
-        $pdf->SetFont('helvetica', '', 5.5);
+        $pdf->MultiCell($tw, $lineB, "DIGITALLY\nSIGNED", 0, 'L', false, 1, $tx, $ty, true, 0, false, true, 2 * $lineB, 'T', true);
+        $pdf->SetFont('helvetica', '', $small);
         $pdf->SetTextColor(60, 60, 60);
-        $pdf->MultiCell($w - $qr - 2 * $pad - 1, 2.6, $signer->signed_at->format('d-m-Y') . "\n" . $signer->signed_at->format('H:i:s'),
-            0, 'L', false, 1, $tx, $pdf->GetY() + 0.5);
+        $pdf->MultiCell($tw, $lineS, $date . "\n" . $time, 0, 'L', false, 1, $tx, $ty + 2 * $lineB + 0.5, true, 0, false, true, 2 * $lineS, 'T', true);
         $pdf->SetTextColor(20, 20, 20);
     }
 

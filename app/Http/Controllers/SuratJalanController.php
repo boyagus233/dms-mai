@@ -129,7 +129,7 @@ class SuratJalanController extends Controller
     private function afterSave(Request $request, SuratJalan $sj, string $draftMessage)
     {
         if ($request->input('action') === 'submit') {
-            Alert::info('Tanda Tangan Diserahkan', 'Draft tersimpan. Tanda tangani kotak "Diserahkan" untuk submit Surat Jalan.');
+            Alert::info('Tanda Tangan User', 'Draft tersimpan. Tanda tangani kotak "User" untuk submit Surat Jalan.');
             return redirect()->route('surat-jalan.show', ['suratJalan' => $sj->uuid, 'sign' => 1]);
         }
 
@@ -338,17 +338,16 @@ class SuratJalanController extends Controller
             'items.*.qty'           => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'items.*.satuan'        => ['nullable', 'string', 'max:20'],
             'items.*.keterangan'    => ['nullable', 'string', 'max:255'],
-            // Pemeriksa (kotak 3) tidak dipilih: otomatis seluruh member HR-GA.
+            // HR GA (kotak 3) tidak dipilih: otomatis seluruh member HR-GA.
+            // Vendor & Security tanda tangan manual di kertas → tidak dipilih di sistem.
             'signer_2'              => ['required', 'integer', Rule::exists('users', 'id')->where('is_active', 1)],
-            'signer_4'              => ['required', 'integer', Rule::exists('users', 'id')->where('is_active', 1)],
         ], [
             'kategori.required'          => 'Pilih minimal satu kategori / tujuan pengeluaran barang.',
             'items.required'             => 'Minimal satu baris barang harus diisi.',
             'items.*.jenis_barang.required' => 'Jenis barang pada setiap baris wajib diisi.',
             'items.*.qty.required'       => 'Qty pada setiap baris wajib diisi.',
             'items.*.qty.gt'             => 'Qty harus lebih dari 0.',
-            'signer_2.required'          => 'Signer Mengetahui (Dept. Head) wajib dipilih.',
-            'signer_4.required'          => 'Signer Diterima (Penerima/Security) wajib dipilih.',
+            'signer_2.required'          => 'Atasan User (Dept. Head) wajib dipilih.',
         ]);
 
         if (in_array('LAIN_LAIN', $data['kategori'], true) && blank($data['kategori_lain'] ?? null)) {

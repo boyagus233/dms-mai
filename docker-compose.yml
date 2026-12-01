@@ -1,0 +1,64 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    container_name: dms-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - dms_storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - dms_net
+
+  web:
+    build:
+      context: .
+      target: web
+    container_name: dms-web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - dms_storage:/var/www/html/storage:ro
+    depends_on:
+      - app
+    networks:
+      - dms_net
+
+  db:
+    image: mysql:8.0
+    container_name: dms-db
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=256M
+      - --max-connections=100
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-dms}
+      MYSQL_USER: ${DB_USERNAME:-dms_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - dms_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - dms_net
+
+volumes:
+  dms_mysql:
+  dms_storage:
+
+networks:
+  dms_net:
+    driver: bridge

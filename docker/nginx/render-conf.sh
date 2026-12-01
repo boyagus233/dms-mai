@@ -9,6 +9,7 @@ server {
     listen 80 default_server;
     server_name _;
     root /var/www/html/public;
+    resolver 127.0.0.11 valid=10s ipv6=off;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
@@ -24,7 +25,8 @@ server {
 
     location ~ \.php\$ {
         include fastcgi_params;
-        fastcgi_pass app:9000;
+        set \$upstream_app app:9000;
+        fastcgi_pass \$upstream_app;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
     }
@@ -46,6 +48,7 @@ server {
     root /var/www/html/public;
     index index.php index.html;
     client_max_body_size 64M;
+    resolver 127.0.0.11 valid=10s ipv6=off;
 
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -63,7 +66,8 @@ server {
 
     location ~ \.php\$ {
         include fastcgi_params;
-        fastcgi_pass app:9000;
+        set \$upstream_app app:9000;
+        fastcgi_pass \$upstream_app;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
         fastcgi_param HTTPS on;
@@ -84,6 +88,7 @@ server {
     server_name _;
     root /var/www/html/public;
     index index.php index.html;
+    resolver 127.0.0.11 valid=10s ipv6=off;
 
     client_max_body_size 64M;
 
@@ -103,7 +108,8 @@ server {
 
     location ~ \.php$ {
         include fastcgi_params;
-        fastcgi_pass app:9000;
+        set $upstream_app app:9000;
+        fastcgi_pass $upstream_app;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_read_timeout 180;

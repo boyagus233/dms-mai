@@ -21,12 +21,30 @@ services:
       target: web
     container_name: dms-web
     restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-}
     ports:
       - "${APP_PORT:-80}:80"
+      - "${APP_HTTPS_PORT:-443}:443"
     volumes:
       - dms_storage:/var/www/html/storage:ro
+      - dms_certbot_www:/var/www/certbot
+      - dms_letsencrypt:/etc/letsencrypt:ro
+    command: ["/bin/sh", "-c", "while :; do sleep 6h & wait $${!}; /docker-entrypoint.d/90-render-conf.sh && nginx -s reload; done & exec nginx -g 'daemon off;'"]
     depends_on:
       - app
+    networks:
+      - dms_net
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: dms-certbot
+    restart: unless-stopped
+    profiles: ["ssl"]
+    volumes:
+      - dms_certbot_www:/var/www/certbot
+      - dms_letsencrypt:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done'"
     networks:
       - dms_net
 
@@ -58,6 +76,8 @@ services:
 volumes:
   dms_mysql:
   dms_storage:
+  dms_certbot_www:
+  dms_letsencrypt:
 
 networks:
   dms_net:

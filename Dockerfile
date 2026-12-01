@@ -66,3 +66,5 @@ FROM nginx:1.27-alpine AS web
 WORKDIR /var/www/html
 COPY --from=app /var/www/html/public ./public
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY docker/nginx/render-conf.sh /docker-entrypoint.d/90-render-conf.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/90-render-conf.sh && chmod +x /docker-entrypoint.d/90-render-conf.sh && mkdir -p /var/www/certbot

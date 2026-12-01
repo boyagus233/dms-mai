@@ -30,7 +30,7 @@ services:
       - dms_storage:/var/www/html/storage:ro
       - dms_certbot_www:/var/www/certbot
       - dms_letsencrypt:/etc/letsencrypt:ro
-    command: ["/bin/sh", "-c", "while :; do sleep 6h & wait $${!}; /docker-entrypoint.d/90-render-conf.sh && nginx -s reload; done & exec nginx -g 'daemon off;'"]
+    command: ["/bin/sh", "-c", "/docker-entrypoint.d/90-render-conf.sh && { (while :; do sleep 6h & wait $${!}; /docker-entrypoint.d/90-render-conf.sh && nginx -s reload; done) & exec nginx -g 'daemon off;'; }"]
     depends_on:
       - app
     networks:

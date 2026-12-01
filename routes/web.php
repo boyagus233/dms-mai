@@ -2,8 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\RoleController;
@@ -38,6 +36,7 @@ Route::get('/', function () {
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/forgot-password', [AuthController::class, 'forgotPassword'])->name('forgot.password');
 Route::post('/process-forgot-password', [AuthController::class, 'sendResetLink'])
+    ->middleware('throttle:5,1')
     ->name('password.email');
 
 Route::fallback(function () {
@@ -52,40 +51,20 @@ Route::group(['middleware' => 'auth'], function () {
 
 Route::middleware('guest')->controller(AuthController::class)->group(function () {
     Route::get('/login', 'showLogin')->name('login');
-    Route::post('/login', 'login')->name('login.perform');
+    Route::post('/login', 'login')->middleware('throttle:10,1')->name('login.perform');
 });
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'admin'])->group(function () {
     Route::resource('users', UserController::class);
-    route::post('/users/{userId}/add-role/', [UserController::class, 'addRole'])->name('users.addRole');
-    route::get('/users/{userId}/delete-role/{roleId}', [UserController::class, 'deleteRole'])->name('users.deleteRole');
-});
+    Route::post('/users/{userId}/add-role/', [UserController::class, 'addRole'])->name('users.addRole');
+    Route::get('/users/{userId}/delete-role/{roleId}', [UserController::class, 'deleteRole'])->name('users.deleteRole');
 
-Route::middleware(['auth'])->group(function () {
     Route::resource('role', RoleController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('document-type', DocumentTypeController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('document-function', DocumentFunctionController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('document-classification', DocumentClassificationController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('document-level', DocumentLevelController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('document-form', DocumentFormController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('document-eksternal-type', DocumentEksternalTypeController::class);
 });
 
@@ -93,6 +72,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/document-template/index-download', [DocumentTemplateController::class, 'indexDownload'])->name('document-template.list-download');
     Route::get('/document-template/download/{id}', [DocumentTemplateController::class, 'download'])
         ->name('document-template.download');
+});
+
+Route::middleware(['auth', 'admin'])->group(function () {
     Route::resource('document-template', DocumentTemplateController::class);
 });
 
@@ -141,19 +123,11 @@ Route::middleware(['auth'])->group(function () {
     route::post('/document-required/approve-document', [DocumentRequiredController::class, 'approveDocument'])->name('document-required.approve-document');
 });
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'admin'])->group(function () {
     Route::resource('departement', DepartementController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('position', PositionController::class);
-});
-
-Route::middleware(['auth'])->group(function () {
     Route::resource('employee', EmployeeController::class);
-});
 
-Route::middleware(['auth'])->group(function () {
     Route::redirect('/vendor', '/master-vendor');
     Route::get('/master-vendor/export', [VendorController::class, 'export'])->name('vendor.export');
     Route::resource('master-vendor', VendorController::class)->names('vendor')->parameters(['master-vendor' => 'vendor']);
@@ -220,136 +194,6 @@ Route::middleware(['auth'])->prefix('surat-jalan')->name('surat-jalan.')->contro
     Route::get('/{suratJalan}/pdf', 'pdf')->name('pdf');
     Route::get('/{suratJalan}/audit-history/export', 'auditHistory')->name('audit-history');
     Route::get('/{suratJalan}/stamp/{step}', 'stamp')->whereNumber('step')->name('stamp');
-});
-
-Route::get('/speedtest', function () {
-    return "OK";
-});
-
-Route::get('/speedtest-view', function () {
-    return view('your-view', [
-        'data' => []
-    ]);
-});
-
-Route::get('/debug-documents', function () {
-    try {
-        $documents = DB::table('trx_document_upload')
-            ->select('id', 'document_name', 'file_name', 'file_attachment')
-            ->limit(999)
-            ->get();
-
-        return response()->json([
-            'status' => 'success',
-            'total' => $documents->count(),
-            'documents' => $documents->map(function ($doc) {
-                return [
-                    'id' => $doc->id,
-                    'document_name' => $doc->document_name,
-                    'file_name' => $doc->file_name,
-                    'file_attachment' => $doc->file_attachment,
-                ];
-            }),
-        ]);
-    } catch (\Exception $e) {
-        return response()->json([
-            'error' => $e->getMessage(),
-        ], 500);
-    }
-});
-
-Route::get('/show-pdf/{id}', function ($id) {
-    try {
-        $doc = DB::table('trx_document_upload')->where('id', $id)->first();
-
-        if (!$doc) {
-            return response()->json(['error' => 'Dokumen tidak ditemukan'], 404);
-        }
-
-        // Coba cari file
-        $fileNames = [$doc->file_name, $doc->file_attachment];
-        $paths = [];
-
-        foreach ($fileNames as $fileName) {
-            if (empty($fileName)) continue;
-
-            $possiblePaths = [
-                storage_path('app/public/documents/' . $fileName),
-                storage_path('app/public/pdfs/' . $fileName),
-                storage_path('app/public/' . $fileName),
-                public_path('storage/documents/' . $fileName),
-                public_path('storage/pdfs/' . $fileName),
-            ];
-
-            foreach ($possiblePaths as $path) {
-                if (file_exists($path) && is_readable($path)) {
-                    return response()->file($path, [
-                        'Content-Type' => 'application/pdf',
-                        'Content-Disposition' => 'inline',
-                        'Access-Control-Allow-Origin' => '*',
-                    ]);
-                }
-                $paths[] = $path;
-            }
-        }
-
-        return response()->json([
-            'error' => 'File tidak ditemukan',
-            'doc' => [
-                'id' => $doc->id,
-                'document_name' => $doc->document_name,
-                'file_name' => $doc->file_name,
-                'file_attachment' => $doc->file_attachment,
-            ],
-            'searched_paths' => $paths,
-        ], 404);
-    } catch (\Exception $e) {
-        return response()->json([
-            'error' => $e->getMessage(),
-        ], 500);
-    }
-});
-
-Route::get('/check-storage', function () {
-    $publicStoragePath = public_path('storage');
-    $realStoragePath = storage_path('app/public');
-
-    $status = [
-        'public_path' => $publicStoragePath,
-        'real_target' => $realStoragePath,
-    ];
-
-    // 1. Cek apakah folder public/storage fisik ada
-    if (File::exists($publicStoragePath)) {
-        $status['exists'] = true;
-
-        // 2. Trik Windows/Linux: Baca tujuan akhir sebenarnya dari folder tersebut
-        $resolvedPublicPath = realpath($publicStoragePath);
-        $resolvedRealTarget = realpath($realStoragePath);
-
-        // Jika tujuan akhir public/storage SAMA PERSIS dengan storage/app/public, berarti shortcut bekerja!
-        if ($resolvedPublicPath === $resolvedRealTarget) {
-            $status['is_symlink'] = true;
-            $status['message'] = '✅ AMAN: public/storage terhubung sempurna ke storage/app/public (Support Windows Junction & Linux Symlink).';
-            $status['points_to'] = $resolvedPublicPath;
-        } else {
-            // is_link() tetap dipakai sebagai cadangan jika realpath beda tipis karena format path OS
-            if (is_link($publicStoragePath)) {
-                $status['is_symlink'] = true;
-                $status['message'] = '✅ AMAN: Dideteksi sebagai Symlink murni.';
-            } else {
-                $status['is_symlink'] = false;
-                $status['message'] = '❌ ERROR: public/storage ada, TAPI berupa folder biasa. Hapus public/storage lalu jalankan ulang perintah symlink/mklink.';
-                $status['points_to_tested'] = $resolvedPublicPath;
-            }
-        }
-    } else {
-        $status['exists'] = false;
-        $status['is_symlink'] = false;
-        $status['message'] = '❌ ERROR: public/storage TIDAK DITEMUKAN. Anda belum membuat symlink.';
-    }
-
-    return response()->json($status);
 });
 
 // Ad-Hoc / All Document Approval (Custom E-Signature) Routes

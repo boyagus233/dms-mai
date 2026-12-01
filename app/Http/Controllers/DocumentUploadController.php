@@ -180,6 +180,12 @@ class DocumentUploadController extends Controller
 
   public function store(Request $request)
   {
+    $request->validate([
+      'pdf-upload' => 'nullable|file|mimes:pdf|max:20480',
+      'file-attachment' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png,zip|max:20480',
+      'stamp-upload' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
+    ]);
+
     // START: Detailed Logging
     Log::info('=== START STORE DOCUMENT ===', [
       'action' => $request->input('action'),
@@ -442,7 +448,7 @@ class DocumentUploadController extends Controller
         if ($request->hasFile('stamp-upload') || !empty($signature)) {
           if (!empty($request->input('old_file'))) {
             // Validate PDF file before stamp
-            $filePath = storage_path('app/public/documents/' . $request->input('old_file'));
+            $filePath = FileService::safePublicPath('documents', $request->input('old_file')) ?? '';
             Log::info('Validating PDF for stamp', [
               'file_path' => $filePath,
               'file_exists' => file_exists($filePath),
@@ -688,7 +694,7 @@ class DocumentUploadController extends Controller
 
       if ($documentUploadDTO->hasFile()) {
         $documentFile = $documentUploadDTO->file;
-        $filename = time() . '_' . $documentFile->getClientOriginalName();
+        $filename = FileService::safeUploadName($documentFile, ['pdf']);
         $path = $documentFile->storeAs('documents', $filename, 'public');
         Log::info("New document uploaded", ['filename' => $filename]);
 
@@ -711,7 +717,7 @@ class DocumentUploadController extends Controller
 
       if ($documentUploadDTO->hasFileAttachment()) {
         $documentFileAttch = $documentUploadDTO->fileAttachment;
-        $filenameAttch = time() . '_' . $documentFileAttch->getClientOriginalName();
+        $filenameAttch = FileService::safeUploadName($documentFileAttch, ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'zip']);
         $path = $documentFileAttch->storeAs('attachments', $filenameAttch, 'public');
         Log::info("New attachment uploaded", ['filename' => $filenameAttch]);
         $documentUploadDTO->fileAttachmentName = $filenameAttch;
@@ -775,7 +781,7 @@ class DocumentUploadController extends Controller
         $oldfilename = $olddocupload->file_name ?? null;
 
         $documentFile = $documentUploadDTO->file;
-        $filename = time() . '_' . $documentFile->getClientOriginalName();
+        $filename = FileService::safeUploadName($documentFile, ['pdf']);
         $documentFile->storeAs('documents', $filename, 'public');
         Log::info("File updated", ['old' => $oldfilename, 'new' => $filename]);
 
@@ -790,7 +796,7 @@ class DocumentUploadController extends Controller
         $oldfilenameAttch = $olddocupload->file_attachment ?? null;
 
         $documentFileAttch = $documentUploadDTO->fileAttachment;
-        $filenameAttch = time() . '_' . $documentFileAttch->getClientOriginalName();
+        $filenameAttch = FileService::safeUploadName($documentFileAttch, ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'zip']);
         $documentFileAttch->storeAs('attachments', $filenameAttch, 'public');
         Log::info("Attachment updated", ['old' => $oldfilenameAttch, 'new' => $filenameAttch]);
 

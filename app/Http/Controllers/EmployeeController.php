@@ -15,6 +15,7 @@ use App\Models\Departement;
 use App\Models\Employee;
 use App\Models\Position;
 use App\Models\User;
+use App\Services\FileService;
 
 use Exception;
 use RealRashid\SweetAlert\Facades\Alert;
@@ -104,16 +105,16 @@ class EmployeeController extends Controller
 
         if ($request->hasFile('image')) {
             $request->validate([
-              'image' => 'required|image|mimes:jpeg,png,jpg,gif,svg|max:2048', // 2MB max
+              'image' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048', // 2MB max
             ]);
             // 1. Delete old image from storage (if exists)
-            if ($employee->signature && Storage::disk('public')->exists('signature/' . $employee->signature)) {
-                Storage::disk('public')->delete('signature/' . $employee->signature);
+            if ($employee->signature && Storage::disk('public')->exists('signature/' . basename($employee->signature))) {
+                Storage::disk('public')->delete('signature/' . basename($employee->signature));
             }
 
             // Store new image
             $imageFile = $request->file('image');
-            $filename = time() . '_' . $request->file('image')->getClientOriginalName();
+            $filename = FileService::safeUploadName($imageFile, ['jpeg', 'png', 'jpg', 'gif']);
 
             $resizedImage = Image::make($imageFile)
             ->fit(88, 57)

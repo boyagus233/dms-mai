@@ -20,6 +20,7 @@ use App\Models\Departement;
 use App\Models\DocumentUpload;
 use App\Services\DocumentUploadService;
 use App\Services\EmployeeService;
+use App\Services\FileService;
 use App\Services\LogService;
 use App\Models\Employee;
 
@@ -424,9 +425,9 @@ class DocumentMasterListController extends Controller
           //     ]);
           // }
           if ($request->filled('file-name')) {
-              $fullPath = storage_path('app/public/documents/' . $request->input('file-name'));
+              $fullPath = FileService::safePublicPath('documents', $request->input('file-name'));
 
-              if (file_exists($fullPath)) {
+              if ($fullPath) {
                   $email->attach($fullPath, [
                       'as' => basename($fullPath),
                       'mime' => mime_content_type($fullPath),
@@ -449,20 +450,20 @@ class DocumentMasterListController extends Controller
 
   public function downloadAttachment($id)
   {
-    $documentupload = DocumentUpload::find($id);
+    $documentupload = DocumentUpload::findOrFail($id);
     $docno = $documentupload->document_no;
     $docname = $documentupload->document_name;
     $revno = $documentupload->rev_no;
-    $path = storage_path('app/public/attachments/' . $documentupload->file_attachment);
+    $path = FileService::safePublicPath('attachments', $documentupload->file_attachment);
 
-    if (!file_exists($path)) {
+    if (!$path) {
         abort(404, 'File not found.');
     }
 
-    $extension = pathinfo($documentupload->file_attachment, PATHINFO_EXTENSION);
+    $extension = pathinfo($path, PATHINFO_EXTENSION);
 
     $downloadName = 'attachment-' .$docno . '_' . $docname . '_' . $revno . '.' . $extension;
-    //dd($extension,$downloadName);
+    $downloadName = str_replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], '-', $downloadName);
 
     return response()->download($path, $downloadName);
   }
@@ -473,15 +474,15 @@ class DocumentMasterListController extends Controller
         ob_end_clean(); // Prevent output buffer issues
     }
 
-    $documentupload = DocumentUpload::find($id);
+    $documentupload = DocumentUpload::findOrFail($id);
     $docno = $documentupload->document_no;
     $docname = $documentupload->document_name;
     $revno = $documentupload->rev_no;
     $watermarkImagePath = storage_path('app/public/Obsolette.png');
     $watermarkText = now()->format('d-M-Y');
     $newfilename = 'obs_' . $docno . '_' . $docname . '_' . $revno . '-' . '.pdf';
-    $path = storage_path('app/public/documents/' . $documentupload->file_name);
-    if (!file_exists($path)) {
+    $path = FileService::safePublicPath('documents', $documentupload->file_name);
+    if (!$path) {
         abort(404, 'File not found.');
     }
     Log::info("paramter download", ['downloadtype' => 'Obsolete', 'watermarkImagePath' => $watermarkImagePath]);

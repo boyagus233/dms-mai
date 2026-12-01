@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Models\DocumentEksternal;
 use App\Models\DocumentEksternalType;
 use App\Models\User;
+use App\Services\FileService;
 use Carbon\Carbon;
 use Exception;
 use RealRashid\SweetAlert\Facades\Alert;
@@ -120,12 +121,15 @@ class DocumentEksternalController extends Controller
   public function store(Request $request)
   {
     $userId = Auth::id();
-    //dd($request->all());
     try {
+      $request->validate([
+        'pdf-upload' => 'nullable|file|mimes:pdf|max:20480',
+      ]);
       $data = $request->only(['document_eksternal_type', 'document_no', 'document_name', 'revisi', 'status']);
       if ($request->hasFile('pdf-upload')) {
-          $filename = time() . '_' . $request->file('pdf-upload')->getClientOriginalName();
-          $path = $request->file('pdf-upload')->storeAs('eksternal-document', $filename, 'public');
+          $pdfFile = $request->file('pdf-upload');
+          $filename = FileService::safeUploadName($pdfFile, ['pdf']);
+          $pdfFile->storeAs('eksternal-document', $filename, 'public');
           Log::info("new data attachments upload" . $filename);
           $data['file_name'] = $filename;
       }
@@ -144,15 +148,19 @@ class DocumentEksternalController extends Controller
   public function update(Request $request, $id)
   {
     try {
+      $request->validate([
+        'pdf-upload' => 'nullable|file|mimes:pdf|max:20480',
+      ]);
       $userId = Auth::id();
       $document = DocumentEksternal::findOrFail($id);
 
       if ($request->hasFile('pdf-upload')) {
-          if ($document->file_name && Storage::disk('public')->exists('eksternal-document/' . $document->file_name)) {
-            Storage::disk('public')->delete('eksternal-document/' . $document->file_name);
+          if ($document->file_name) {
+            FileService::delete('eksternal-document', $document->file_name);
           }
-          $filename = time() . '_' . $request->file('pdf-upload')->getClientOriginalName();
-          $path = $request->file('pdf-upload')->storeAs('eksternal-document', $filename, 'public');
+          $pdfFile = $request->file('pdf-upload');
+          $filename = FileService::safeUploadName($pdfFile, ['pdf']);
+          $pdfFile->storeAs('eksternal-document', $filename, 'public');
           $document->file_name = $filename;
       }
       $document->document_no = $request->input('document_no');;

@@ -25,6 +25,7 @@ use App\Models\ProcessMapping;
 use App\Models\Employee;
 use App\Models\ManagementProcess;
 use App\Models\Position;
+use App\Services\FileService;
 
 use Exception;
 use RealRashid\SweetAlert\Facades\Alert;
@@ -124,10 +125,14 @@ class DocumentRequiredController extends Controller
 
   public function approveDocument(Request $request)
   {
+    $request->validate([
+      'pdf-upload' => 'nullable|file|mimes:pdf|max:20480',
+      'stamp-upload' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
+    ]);
+
     $data = $request->all();
-    //dd($request->all());
     $id = $data['id'];
-    $oldFileName = $data['document'];
+    $oldFileName = basename((string) ($data['document'] ?? ''));
     $userId = Auth::id();
     $isAssign1 = DB::select("select tdu.document_no, tdu.assign_to from trx_document_upload tdu
     inner join m_employee emp on tdu.assign_to = emp.id
@@ -308,13 +313,13 @@ class DocumentRequiredController extends Controller
           if ($request->hasFile('pdf-upload')) {
             $documentFile = $request->file('pdf-upload');
 
-            // 1. Delete old image from storage (if exists)
-            if ($documentUpload->file_name && Storage::disk('public')->exists('documents/' . $documentUpload->file_name)) {
-                Storage::disk('public')->delete('documents/' . $documentUpload->file_name);
+            // 1. Delete old file from storage (if exists)
+            if ($documentUpload->file_name) {
+                FileService::delete('documents', $documentUpload->file_name);
             }
 
-            $filename = time() . '_' . $request->file('pdf-upload')->getClientOriginalName();
-            $path = $documentFile->storeAs('documents', $filename, 'public');
+            $filename = FileService::safeUploadName($documentFile, ['pdf']);
+            $documentFile->storeAs('documents', $filename, 'public');
             Log::info("new data upload" . $filename);
             $documentUpload->file_name = $filename;
           }

@@ -9,6 +9,7 @@ server {
     listen 80 default_server;
     server_name _;
     root /var/www/html/public;
+    server_tokens off;
     resolver 127.0.0.11 valid=10s ipv6=off;
 
     location /.well-known/acme-challenge/ {
@@ -36,6 +37,7 @@ server {
     listen 443 ssl default_server;
     http2 on;
     server_name ${APP_DOMAIN} _;
+    server_tokens off;
 
     ssl_certificate     ${CERT_DIR}/fullchain.pem;
     ssl_certificate_key ${CERT_DIR}/privkey.pem;
@@ -52,9 +54,18 @@ server {
 
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
+    }
+
+    location ^~ /storage/ {
+        location ~* \.(php[0-9]?|phtml|phar|cgi|pl|py|sh|exe)\$ {
+            return 403;
+        }
+        try_files \$uri =404;
     }
 
     location / {
@@ -88,15 +99,25 @@ server {
     server_name _;
     root /var/www/html/public;
     index index.php index.html;
+    server_tokens off;
     resolver 127.0.0.11 valid=10s ipv6=off;
 
     client_max_body_size 64M;
 
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
+    }
+
+    location ^~ /storage/ {
+        location ~* \.(php[0-9]?|phtml|phar|cgi|pl|py|sh|exe)$ {
+            return 403;
+        }
+        try_files $uri =404;
     }
 
     location / {

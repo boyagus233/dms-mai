@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 use App\Models\DocumentTemplate;
+use App\Services\FileService;
 
 use Exception;
 use RealRashid\SweetAlert\Facades\Alert;
@@ -41,15 +42,14 @@ class DocumentTemplateController extends Controller
   public function store(Request $request)
   {
     try {
-      //  $request->validate([
-      //       'file' => 'required|file|mimes:jpg,png,pdf,docx|max:2048'
-      //   ]);
-      $data = $request->all();
+      $request->validate([
+        'file' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png|max:20480',
+      ]);
+      $data = $request->except(['file']);
       if ($request->hasFile('file')) {
-        //$path = $request->file('file')->store('document-template', 'public');
-        //$data['file_name'] = basename($path);
-          $filename = time() . '_' . $request->file('file')->getClientOriginalName();
-          $path = $request->file('file')->storeAs('document-template', $filename, 'public');
+          $file = $request->file('file');
+          $filename = FileService::safeUploadName($file, ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png']);
+          $file->storeAs('document-template', $filename, 'public');
           $data['file_name'] = $filename;
       }
       $data['created_by'] = Auth::id();
@@ -76,20 +76,19 @@ class DocumentTemplateController extends Controller
   public function update(documentTemplate $documentTemplate, Request $request)
   {
     try {
-      //dd($request->all());
-      $data = $request->all();
+      $request->validate([
+        'file' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,jpg,jpeg,png|max:20480',
+      ]);
+      $data = $request->except(['file']);
       if ($request->hasFile('file')) {
-          // delete old file
-          // if ($documentTemplate->file_name) {
-          //     Storage::delete($documentTemplate->file_name);
-          // }
-          //$data['file_name'] = $data['file']->store('document-template','public');
-          if ($documentTemplate->file_name && Storage::disk('public')->exists('document-template/' . $documentTemplate->file_name)) {
-            Storage::disk('public')->delete('document-template/' . $documentTemplate->file_name);
+          if ($documentTemplate->file_name) {
+            FileService::delete('document-template', $documentTemplate->file_name);
           }
-          $filename = time() . '_' . $request->file('file')->getClientOriginalName();
-          $path = $request->file('file')->storeAs('document-template', $filename, 'public');
+          $file = $request->file('file');
+          $filename = FileService::safeUploadName($file, ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png']);
+          $file->storeAs('document-template', $filename, 'public');
           $documentTemplate->file_name = $filename;
+          $data['file_name'] = $filename;
       }
       $data['updated_by'] = Auth::id();
       $documentTemplate->update($data);
@@ -104,8 +103,8 @@ class DocumentTemplateController extends Controller
   public function destroy(DocumentTemplate $documentTemplate)
   {
     try {
-          if ($documentTemplate->file_name && Storage::disk('public')->exists('document-template/' . $documentTemplate->file_name)) {
-            Storage::disk('public')->delete('document-template/' . $documentTemplate->file_name);
+          if ($documentTemplate->file_name) {
+            FileService::delete('document-template', $documentTemplate->file_name);
           }
           $documentTemplate->delete();
           Alert::success("Success", 'Document Template deleted successfully.');
@@ -119,8 +118,10 @@ class DocumentTemplateController extends Controller
   public function download($id)
   {
       $doc = DocumentTemplate::findOrFail($id);
-
-      $file = storage_path('app/public/document-template/' . $doc->file_name);
+      $file = FileService::safePublicPath('document-template', $doc->file_name);
+      if (!$file) {
+          abort(404, 'File tidak ditemukan.');
+      }
 
       return response()->download($file, basename($doc->file_name));
   }

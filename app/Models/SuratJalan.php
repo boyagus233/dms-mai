@@ -107,6 +107,33 @@ class SuratJalan extends Model
             });
     }
 
+    /**
+     * Step tanda tangan digital yang ditampilkan/dicetak (kiri -> kanan): sesuai template
+     * (User, Atasan User, HR GA) + step lama yang masih dimiliki Surat Jalan lama (mis. Diterima).
+     */
+    public function printSteps(): array
+    {
+        $steps = config('surat_jalan.slot_layout', [1, 2, 3]);
+        foreach ($this->signers->pluck('step')->sort() as $step) {
+            if (!in_array($step, $steps, true)) {
+                $steps[] = $step;
+            }
+        }
+        return $steps;
+    }
+
+    /** Barang harus kembali? (kategori Diperbaiki / Tukar Guling — lihat config surat_jalan.returnable_kategori) */
+    public function isReturnable(): bool
+    {
+        return (bool) array_intersect((array) $this->kategori, config('surat_jalan.returnable_kategori', []));
+    }
+
+    /** Teks "Status Barang" pada lembar cetak. */
+    public function statusBarangLabel(): string
+    {
+        return $this->isReturnable() ? 'Dikembalikan' : 'Tidak dikembalikan';
+    }
+
     public function signerForStep(int $step): ?SuratJalanSigner
     {
         return $this->signers->firstWhere('step', $step);

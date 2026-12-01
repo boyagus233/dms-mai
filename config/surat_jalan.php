@@ -9,11 +9,17 @@ return [
     'company' => [
         'tagline' => env('SJ_COMPANY_TAGLINE', '"To the infinite development and harmony of the technology and human being"'),
         'name'    => env('SJ_COMPANY_NAME', 'PT. METALART ASTRA INDONESIA'),
-        'address' => env('SJ_COMPANY_ADDRESS', "Kawasan Industri KIIC, Jl. Harapan III Lot-JJ2A, Desa Sirnabaya,\nKecamatan Teluk Jambe Timur, Karawang 41361 Jawa Barat"),
+        'address' => env('SJ_COMPANY_ADDRESS', "Kawasan Industri KIIC, Jl. Harapan III Lot-JJ2A, Desa Sirnabaya,\nKecamatan Teluk Jambe Timur, Karawang 41631 Jawa Barat"),
         'phone'   => env('SJ_COMPANY_PHONE', '(021) 2936 9960, (0267) 7863 9862, Fax : (021) 2936 9965'),
         // path relatif dari folder public/
         'logo'    => env('SJ_COMPANY_LOGO', 'assets/img/surat-jalan/logo-metalart.png'),
+        // Gambar kop utuh (tagline + logo + nama + alamat) dari template "Template surat jalan rev".
+        'kop_image' => env('SJ_KOP_IMAGE', 'assets/img/surat-jalan/kop-metalart.png'),
     ],
+
+    // Judul & kode dokumen pada template cetak: "Surat Jalan Keluar (P-S06-31/F1)".
+    'title'     => 'Surat Jalan Keluar',
+    'form_code' => env('SJ_FORM_CODE', 'P-S06-31/F1'),
 
     'default_location' => 'Karawang',
 
@@ -45,24 +51,25 @@ return [
         'LAIN_LAIN'       => 'Lain-lain',
     ],
 
-    // 4 slot tanda tangan tetap (urutan = urutan approval sequential).
+    // Slot tanda tangan DIGITAL (urutan = urutan approval sequential), sesuai template rev:
+    // User -> Atasan User -> HR GA. Kode lama (DISERAHKAN, ...) dipertahankan agar data lama tetap valid.
     'slots' => [
-        1 => ['code' => 'DISERAHKAN', 'label' => 'Diserahkan', 'role' => 'Pemohon / PIC'],
-        2 => ['code' => 'MENGETAHUI', 'label' => 'Mengetahui', 'role' => 'Dept. Head'],
-        3 => ['code' => 'PEMERIKSA',  'label' => 'Pemeriksa',  'role' => 'HRD / GA'],
-        4 => ['code' => 'DITERIMA',   'label' => 'Diterima',   'role' => 'Penerima / Security'],
+        1 => ['code' => 'DISERAHKAN', 'label' => 'User',        'role' => 'Pemohon'],
+        2 => ['code' => 'MENGETAHUI', 'label' => 'Atasan User', 'role' => 'Dept. Head'],
+        3 => ['code' => 'PEMERIKSA',  'label' => 'HR GA',       'role' => 'Member HR-GA'],
+        // Slot lama: hanya untuk Surat Jalan yang dibuat sebelum template rev (tidak dibuat lagi).
+        4 => ['code' => 'DITERIMA',   'label' => 'Diterima',    'role' => 'Penerima'],
     ],
 
-    // Urutan kotak dari kiri ke kanan pada lembar Surat Jalan (berisi nomor step),
-    // mengikuti template fisik: Pemeriksa | Mengetahui | Diserahkan | Diterima.
-    'slot_layout' => [3, 2, 1, 4],
+    // Step yang dibuat untuk Surat Jalan baru.
+    'digital_steps' => [1, 2, 3],
 
-    // Keterangan distribusi lembar (dicetak di bawah kotak tanda tangan).
-    'lembar' => [
-        'Lembar 1' => 'Pemilik Barang',
-        'Lembar 2' => 'Penerima',
-        'Lembar 3' => 'Security',
-    ],
+    // Kotak tanda tangan pada lembar (kiri -> kanan): 3 digital + 2 manual (tanda tangan basah di kertas).
+    'slot_layout'  => [1, 2, 3],
+    'manual_boxes' => ['Vendor (ttd manual)', 'Security (ttd manual)'],
+
+    // "Status Barang" dihitung otomatis dari kategori: Dikembalikan bila salah satu kategori ini dipilih.
+    'returnable_kategori' => ['DIPERBAIKI', 'TUKAR_GULING'],
 
     'satuan' => ['PCS', 'SET', 'UNIT', 'KG', 'BOX', 'LOT', 'ROLL', 'LEMBAR', 'METER', 'LITER', 'DUS', 'PALLET'],
 ];

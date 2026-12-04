@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\Sheets\SuratJalanDocumentSheet;
+use App\Exports\SuratJalanMonitoringExport;
 use App\Models\Departement;
 use App\Models\SuratJalan;
 use App\Models\SuratJalanItem;
@@ -10,6 +12,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\DocumentAuditLogger;
 use App\Services\SuratJalanDashboardService;
+use App\Services\SuratJalanMonitoringPdfService;
 use App\Services\SuratJalanPdfService;
 use App\Services\SuratJalanService;
 use Illuminate\Http\Request;
@@ -17,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
 use RealRashid\SweetAlert\Facades\Alert;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
@@ -25,26 +29,27 @@ class SuratJalanController extends Controller
     public function __construct(
         private SuratJalanService $service,
         private SuratJalanDashboardService $dashboard,
+        private SuratJalanMonitoringPdfService $monitoringPdf,
         private SuratJalanPdfService $pdf,
         private DocumentAuditLogger $audit,
     ) {
     }
 
     /* ------------------------------------------------------------------ */
-    /*  Monitoring Dashboard                                               */
+    /*  Monitoring Dashboard & Export                                      */
     /* ------------------------------------------------------------------ */
 
     public function dashboard(Request $request)
     {
         $user = Auth::user();
         $periods = $this->dashboard->periodOptions();
-        $requestedPeriod = trim((string) $request->input('period', ''));
-        $period = $requestedPeriod !== '' ? $requestedPeriod : $this->dashboard->resolveDefaultPeriod();
-        $initialData = $this->dashboard->getDashboardData($period, $user);
+        $departments = $this->dashboard->departmentOptions();
+        $initialData = $this->dashboard->getDashboardData($this->dashboardFilters($request, true), $user);
 
         return view('content.surat-jalan.dashboard', [
-            'period'       => $initialData['period'] ?? $period,
+            'period'       => $initialData['period'] ?? 'ALL',
             'periods'      => $periods,
+            'departments'  => $departments,
             'initialData'  => $initialData,
             'pendingCount' => $this->pendingCount($user),
             'isViewerAll'  => $user->hasAnyRole(config('surat_jalan.viewer_roles', [])),
@@ -54,13 +59,68 @@ class SuratJalanController extends Controller
     public function dashboardData(Request $request)
     {
         $user = Auth::user();
-        $requestedPeriod = trim((string) $request->input('period', ''));
-        $period = $requestedPeriod !== '' ? $requestedPeriod : $this->dashboard->resolveDefaultPeriod();
-
-        $data = $this->dashboard->getDashboardData($period, $user);
+        $data = $this->dashboard->getDashboardData($this->dashboardFilters($request, true), $user);
         $data['pending_count'] = $this->pendingCount($user);
 
         return response()->json($data);
+    }
+
+    public function dashboardExport(Request $request)
+    {
+        $validated = $request->validate([
+            'format'         => ['required', Rule::in(['xlsx', 'csv', 'pdf'])],
+            'period'         => ['nullable', 'string', 'max:20'],
+            'date_from'      => ['nullable', 'date_format:Y-m-d'],
+            'date_to'        => ['nullable', 'date_format:Y-m-d'],
+            'status'         => ['nullable', Rule::in(['ALL', SuratJalan::STATUS_COMPLETED, SuratJalan::STATUS_IN_PROGRESS, SuratJalan::STATUS_REJECTED])],
+            'departement_id' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $user = Auth::user();
+        $payload = $this->dashboard->getExportPayload($this->dashboardFilters($request, false), $user);
+        $f = $payload['filter'];
+
+        $tag = (!empty($f['date_from']) || !empty($f['date_to']))
+            ? trim(($f['date_from'] ?? 'awal') . '_sd_' . ($f['date_to'] ?? 'akhir'), '_')
+            : ($f['period'] ?? 'ALL');
+        $tag = preg_replace('/[^A-Za-z0-9_-]+/', '-', $tag) ?: 'ALL';
+        $baseName = 'Monitoring-Surat-Jalan-' . $tag;
+
+        return match ($validated['format']) {
+            'xlsx' => Excel::download(
+                new SuratJalanMonitoringExport($payload),
+                $baseName . '.xlsx'
+            ),
+            'csv' => Excel::download(
+                new SuratJalanDocumentSheet($payload),
+                $baseName . '.csv',
+                \Maatwebsite\Excel\Excel::CSV
+            ),
+            'pdf' => response($this->monitoringPdf->render($payload), 200, [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $baseName . '.pdf"',
+                'Cache-Control'       => 'private, no-store, max-age=0',
+            ]),
+        };
+    }
+
+    private function dashboardFilters(Request $request, bool $fallbackDefault = false): array
+    {
+        $period = trim((string) $request->input('period', ''));
+        $dateFrom = trim((string) $request->input('date_from', ''));
+        $dateTo = trim((string) $request->input('date_to', ''));
+
+        if ($fallbackDefault && $period === '' && $dateFrom === '' && $dateTo === '') {
+            $period = $this->dashboard->resolveDefaultPeriod();
+        }
+
+        return [
+            'period'         => $period !== '' ? $period : 'ALL',
+            'date_from'      => $dateFrom !== '' ? $dateFrom : null,
+            'date_to'        => $dateTo !== '' ? $dateTo : null,
+            'status'         => (string) $request->input('status', 'ALL'),
+            'departement_id' => $request->input('departement_id'),
+        ];
     }
 
     /* ------------------------------------------------------------------ */

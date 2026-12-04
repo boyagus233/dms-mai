@@ -136,50 +136,121 @@
 @section('content')
 <div class="d-flex flex-column gap-4">
 
-  {{-- Top Monitoring Header --}}
-  <div class="sj-dash-header d-flex flex-wrap align-items-center justify-content-between gap-3">
-    <div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge bg-label-primary rounded-2 p-2">
-          <i class="ri-bar-chart-box-line fs-5"></i>
-        </span>
-        <h4 class="mb-0 fw-bold">Dashboard Surat Jalan</h4>
-        <span class="text-muted d-none d-sm-inline">|</span>
-        <span class="text-muted fs-6">Monitoring Pengelolaan Barang Keluar (Non Product)</span>
+  {{-- Top Monitoring Header & Filter Bar --}}
+  <div class="sj-dash-header">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="badge bg-label-primary rounded-2 p-2">
+            <i class="ri-bar-chart-box-line fs-5"></i>
+          </span>
+          <h4 class="mb-0 fw-bold">Dashboard Surat Jalan</h4>
+          <span class="text-muted d-none d-sm-inline">|</span>
+          <span class="text-muted fs-6">Monitoring Pengelolaan Barang Keluar (Non Product)</span>
+        </div>
+        <div class="mt-2 d-flex align-items-center gap-2 flex-wrap" id="sjPendingBannerWrap">
+          @if ($pendingCount > 0)
+            <a href="{{ route('surat-jalan.index', ['scope' => 'need_sign']) }}"
+               class="badge bg-label-warning text-decoration-none px-3 py-2 d-inline-flex align-items-center gap-1">
+              <i class="ri-quill-pen-line"></i>
+              <span>Ada <strong>{{ $pendingCount }}</strong> Surat Jalan menunggu tanda tangan Anda</span>
+              <i class="ri-arrow-right-s-line"></i>
+            </a>
+          @endif
+          <span class="badge bg-label-secondary px-2 py-1" id="sjActivePeriodBadge">
+            Periode: {{ $initialData['period_label'] ?? 'Semua Periode' }}
+          </span>
+          <span class="badge bg-label-info px-2 py-1 d-none" id="sjActiveScopeBadge"></span>
+        </div>
       </div>
-      <div class="mt-2 d-flex align-items-center gap-2 flex-wrap" id="sjPendingBannerWrap">
-        @if ($pendingCount > 0)
-          <a href="{{ route('surat-jalan.index', ['scope' => 'need_sign']) }}"
-             class="badge bg-label-warning text-decoration-none px-3 py-2 d-inline-flex align-items-center gap-1">
-            <i class="ri-quill-pen-line"></i>
-            <span>Ada <strong>{{ $pendingCount }}</strong> Surat Jalan menunggu tanda tangan Anda</span>
-            <i class="ri-arrow-right-s-line"></i>
-          </a>
-        @endif
-        <span class="badge bg-label-secondary px-2 py-1" id="sjActivePeriodBadge">
-          Periode: {{ $initialData['period_label'] ?? 'Semua Periode' }}
-        </span>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group">
+          <button type="button" class="btn btn-sm btn-success dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="ri-download-2-line me-1"></i>Export Data
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+            <li>
+              <a class="dropdown-item sj-export-link" href="#" data-format="xlsx">
+                <i class="ri-file-excel-2-line text-success me-2"></i>
+                <span>Excel (.xlsx) — Multi-Sheet Lengkap</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item sj-export-link" href="#" data-format="pdf">
+                <i class="ri-file-pdf-2-line text-danger me-2"></i>
+                <span>PDF (.pdf) — Laporan Siap Cetak</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item sj-export-link" href="#" data-format="csv">
+                <i class="ri-file-text-line text-secondary me-2"></i>
+                <span>CSV (.csv) — Data Tabel Dokumen</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+        <a href="{{ route('surat-jalan.index') }}" class="btn btn-sm btn-outline-primary">
+          <i class="ri-file-list-line me-1"></i>Data Surat Jalan
+        </a>
+        <a href="{{ route('surat-jalan.create') }}" class="btn btn-sm btn-primary">
+          <i class="ri-add-line me-1"></i>Buat Surat Jalan
+        </a>
       </div>
     </div>
 
-    <div class="d-flex flex-wrap align-items-center gap-2">
-      <div class="input-group input-group-sm" style="width: auto; min-width: 215px;">
-        <span class="input-group-text bg-light"><i class="ri-calendar-2-line me-1"></i>Periode</span>
-        <select id="sjPeriodSelect" class="form-select">
+    {{-- Interactive Range & Filter Strip --}}
+    <div class="border-top pt-3 mt-3 d-flex flex-wrap align-items-end gap-2">
+      <div>
+        <label for="sjPeriodSelect" class="form-label small text-muted mb-1">Preset Periode</label>
+        <select id="sjPeriodSelect" class="form-select form-select-sm" style="min-width: 170px;">
           @foreach ($periods as $opt)
             <option value="{{ $opt['value'] }}" @selected($opt['value'] === $period)>{{ $opt['label'] }}</option>
           @endforeach
+          <option value="CUSTOM" @selected($period === 'CUSTOM')>Custom Range</option>
         </select>
       </div>
-      <button type="button" id="btnRefreshDashboard" class="btn btn-sm btn-outline-secondary" title="Muat ulang data">
-        <i class="ri-refresh-line" id="sjRefreshIcon"></i>
-      </button>
-      <a href="{{ route('surat-jalan.index') }}" class="btn btn-sm btn-outline-primary">
-        <i class="ri-file-list-line me-1"></i>Data Surat Jalan
-      </a>
-      <a href="{{ route('surat-jalan.create') }}" class="btn btn-sm btn-primary">
-        <i class="ri-add-line me-1"></i>Buat Surat Jalan
-      </a>
+
+      <div>
+        <label for="sjDateFrom" class="form-label small text-muted mb-1">Dari Tanggal</label>
+        <input type="date" id="sjDateFrom" class="form-control form-control-sm"
+               value="{{ $initialData['date_from'] ?? '' }}">
+      </div>
+
+      <div>
+        <label for="sjDateTo" class="form-label small text-muted mb-1">Sampai Tanggal</label>
+        <input type="date" id="sjDateTo" class="form-control form-control-sm"
+               value="{{ $initialData['date_to'] ?? '' }}">
+      </div>
+
+      <div>
+        <label for="sjStatusSelect" class="form-label small text-muted mb-1">Status</label>
+        <select id="sjStatusSelect" class="form-select form-select-sm" style="min-width: 150px;">
+          <option value="ALL" @selected(($initialData['status'] ?? 'ALL') === 'ALL')>Semua Status</option>
+          <option value="COMPLETED" @selected(($initialData['status'] ?? '') === 'COMPLETED')>Selesai / Keluar</option>
+          <option value="IN_PROGRESS" @selected(($initialData['status'] ?? '') === 'IN_PROGRESS')>Dalam Proses</option>
+          <option value="REJECTED" @selected(($initialData['status'] ?? '') === 'REJECTED')>Ditolak</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="sjDeptSelect" class="form-label small text-muted mb-1">Departemen</label>
+        <select id="sjDeptSelect" class="form-select form-select-sm" style="min-width: 175px;">
+          <option value="ALL">Semua Departemen</option>
+          @foreach ($departments as $d)
+            <option value="{{ $d['id'] }}" @selected((int) ($initialData['departement_id'] ?? 0) === (int) $d['id'])>{{ $d['label'] }}</option>
+          @endforeach
+        </select>
+      </div>
+
+      <div class="d-flex align-items-center gap-1 ms-auto">
+        <button type="button" id="btnResetFilter" class="btn btn-sm btn-outline-secondary" title="Reset ke Semua Periode">
+          <i class="ri-filter-off-line me-1"></i>Reset
+        </button>
+        <button type="button" id="btnRefreshDashboard" class="btn btn-sm btn-outline-secondary" title="Muat ulang data">
+          <i class="ri-refresh-line" id="sjRefreshIcon"></i>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -357,15 +428,62 @@
 document.addEventListener('DOMContentLoaded', function () {
   const INITIAL_DATA = @json($initialData);
   const DATA_URL = @json(route('surat-jalan.dashboard.data'));
+  const EXPORT_URL = @json(route('surat-jalan.dashboard.export'));
   const NEED_SIGN_URL = @json(route('surat-jalan.index', ['scope' => 'need_sign']));
 
   const periodSelect = document.getElementById('sjPeriodSelect');
+  const dateFromInput = document.getElementById('sjDateFrom');
+  const dateToInput = document.getElementById('sjDateTo');
+  const statusSelect = document.getElementById('sjStatusSelect');
+  const deptSelect = document.getElementById('sjDeptSelect');
+  const resetBtn = document.getElementById('btnResetFilter');
   const refreshBtn = document.getElementById('btnRefreshDashboard');
   const refreshIcon = document.getElementById('sjRefreshIcon');
 
+  let useCustomDates = Boolean(INITIAL_DATA.is_custom);
   let trendChart = null;
   let categoryChart = null;
   let deptChart = null;
+
+  function monthBounds(ym) {
+    const m = /^(\d{4})-(\d{2})$/.exec(ym || '');
+    if (!m) return { from: '', to: '' };
+    const year = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    const lastDay = new Date(year, month, 0).getDate();
+    return {
+      from: `${m[1]}-${m[2]}-01`,
+      to: `${m[1]}-${m[2]}-${String(lastDay).padStart(2, '0')}`
+    };
+  }
+
+  function buildFilterParams() {
+    const params = new URLSearchParams();
+    if (useCustomDates) {
+      params.set('period', 'CUSTOM');
+      if (dateFromInput.value) params.set('date_from', dateFromInput.value);
+      if (dateToInput.value) params.set('date_to', dateToInput.value);
+    } else {
+      params.set('period', periodSelect.value || 'ALL');
+    }
+    if (statusSelect.value && statusSelect.value !== 'ALL') {
+      params.set('status', statusSelect.value);
+    }
+    if (deptSelect.value && deptSelect.value !== 'ALL') {
+      params.set('departement_id', deptSelect.value);
+    }
+    return params;
+  }
+
+  function syncExportLinks() {
+    const baseParams = buildFilterParams();
+    document.querySelectorAll('.sj-export-link').forEach(link => {
+      const fmt = link.dataset.format || 'xlsx';
+      const p = new URLSearchParams(baseParams.toString());
+      p.set('format', fmt);
+      link.href = EXPORT_URL + '?' + p.toString();
+    });
+  }
 
   function escapeHtml(val) {
     return String(val ?? '')
@@ -379,6 +497,18 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderKpis(data) {
     const k = data.kpis || {};
     document.getElementById('sjActivePeriodBadge').textContent = 'Periode: ' + (data.period_label || 'Semua Periode');
+
+    const scopeBadge = document.getElementById('sjActiveScopeBadge');
+    const extras = [];
+    if (data.status && data.status !== 'ALL' && data.status_label) extras.push('Status: ' + data.status_label);
+    if (data.departement_id && data.departement_label) extras.push('Dept: ' + data.departement_label);
+    if (extras.length > 0) {
+      scopeBadge.textContent = extras.join(' · ');
+      scopeBadge.classList.remove('d-none');
+    } else {
+      scopeBadge.classList.add('d-none');
+    }
+
     document.getElementById('kpiTotalRequests').textContent = k.total_requests?.value ?? 0;
     document.getElementById('kpiTotalRequestsDelta').textContent = k.total_requests?.delta_text ?? '-';
 
@@ -668,21 +798,25 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function renderAll(data) {
+    useCustomDates = Boolean(data.is_custom);
+    if (data.period) periodSelect.value = data.period;
+    dateFromInput.value = data.date_from || '';
+    dateToInput.value = data.date_to || '';
     renderKpis(data);
     renderTrendChart(data.trend);
     renderCategoryBreakdown(data.categories);
     renderHistory(data.recent_history);
     renderDepartments(data.departments);
+    syncExportLinks();
   }
 
   async function reloadDashboard() {
-    const period = periodSelect.value;
     refreshBtn.disabled = true;
     refreshIcon.classList.add('sj-spin');
+    syncExportLinks();
     try {
-      const url = new URL(DATA_URL, window.location.origin);
-      url.searchParams.set('period', period);
-      const res = await fetch(url.toString(), {
+      const url = DATA_URL + '?' + buildFilterParams().toString();
+      const res = await fetch(url, {
         headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -699,8 +833,48 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  periodSelect.addEventListener('change', reloadDashboard);
+  periodSelect.addEventListener('change', () => {
+    const val = periodSelect.value;
+    if (val === 'CUSTOM') {
+      useCustomDates = true;
+      if (!dateFromInput.value && !dateToInput.value) {
+        dateFromInput.focus();
+        syncExportLinks();
+        return;
+      }
+    } else if (val === 'ALL') {
+      useCustomDates = false;
+      dateFromInput.value = '';
+      dateToInput.value = '';
+    } else {
+      useCustomDates = false;
+      const b = monthBounds(val);
+      dateFromInput.value = b.from;
+      dateToInput.value = b.to;
+    }
+    reloadDashboard();
+  });
+
+  function onDateInputChanged() {
+    useCustomDates = Boolean(dateFromInput.value || dateToInput.value);
+    periodSelect.value = useCustomDates ? 'CUSTOM' : 'ALL';
+    reloadDashboard();
+  }
+
+  dateFromInput.addEventListener('change', onDateInputChanged);
+  dateToInput.addEventListener('change', onDateInputChanged);
+  statusSelect.addEventListener('change', reloadDashboard);
+  deptSelect.addEventListener('change', reloadDashboard);
   refreshBtn.addEventListener('click', reloadDashboard);
+  resetBtn.addEventListener('click', () => {
+    useCustomDates = false;
+    periodSelect.value = 'ALL';
+    dateFromInput.value = '';
+    dateToInput.value = '';
+    statusSelect.value = 'ALL';
+    deptSelect.value = 'ALL';
+    reloadDashboard();
+  });
 
   renderAll(INITIAL_DATA);
 });

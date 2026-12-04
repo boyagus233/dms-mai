@@ -132,12 +132,17 @@
       "name": "Surat Jalan",
       "icon": "menu-icon tf-icons ri-truck-line",
       "slug": "surat-jalan",
-      "group": "surat-jalan.index,surat-jalan.create,surat-jalan.show,surat-jalan.edit",
+      "group": "surat-jalan.dashboard,surat-jalan.index,surat-jalan.create,surat-jalan.show,surat-jalan.edit",
       "role": "EMP",
       "submenu": [
         {
-          "url": "surat-jalan",
+          "url": "surat-jalan/dashboard",
           "name": "Dashboard",
+          "slug": "surat-jalan.dashboard"
+        },
+        {
+          "url": "surat-jalan",
+          "name": "Data Surat Jalan",
           "slug": "surat-jalan.index"
         },
         {

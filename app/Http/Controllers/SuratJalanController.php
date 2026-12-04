@@ -9,6 +9,7 @@ use App\Models\SuratJalanSigner;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\DocumentAuditLogger;
+use App\Services\SuratJalanDashboardService;
 use App\Services\SuratJalanPdfService;
 use App\Services\SuratJalanService;
 use Illuminate\Http\Request;
@@ -23,9 +24,43 @@ class SuratJalanController extends Controller
 {
     public function __construct(
         private SuratJalanService $service,
+        private SuratJalanDashboardService $dashboard,
         private SuratJalanPdfService $pdf,
         private DocumentAuditLogger $audit,
     ) {
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Monitoring Dashboard                                               */
+    /* ------------------------------------------------------------------ */
+
+    public function dashboard(Request $request)
+    {
+        $user = Auth::user();
+        $periods = $this->dashboard->periodOptions();
+        $requestedPeriod = trim((string) $request->input('period', ''));
+        $period = $requestedPeriod !== '' ? $requestedPeriod : $this->dashboard->resolveDefaultPeriod();
+        $initialData = $this->dashboard->getDashboardData($period, $user);
+
+        return view('content.surat-jalan.dashboard', [
+            'period'       => $initialData['period'] ?? $period,
+            'periods'      => $periods,
+            'initialData'  => $initialData,
+            'pendingCount' => $this->pendingCount($user),
+            'isViewerAll'  => $user->hasAnyRole(config('surat_jalan.viewer_roles', [])),
+        ]);
+    }
+
+    public function dashboardData(Request $request)
+    {
+        $user = Auth::user();
+        $requestedPeriod = trim((string) $request->input('period', ''));
+        $period = $requestedPeriod !== '' ? $requestedPeriod : $this->dashboard->resolveDefaultPeriod();
+
+        $data = $this->dashboard->getDashboardData($period, $user);
+        $data['pending_count'] = $this->pendingCount($user);
+
+        return response()->json($data);
     }
 
     /* ------------------------------------------------------------------ */

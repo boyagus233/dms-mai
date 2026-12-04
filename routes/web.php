@@ -181,6 +181,8 @@ Route::middleware(['auth'])->group(function () {
 // Surat Jalan (Digitalisasi Form Barang Keluar + Online Sign Approval)
 Route::middleware(['auth'])->prefix('surat-jalan')->name('surat-jalan.')->controller(SuratJalanController::class)->group(function () {
     Route::get('/', 'index')->name('index');
+    Route::get('/dashboard', 'dashboard')->name('dashboard');
+    Route::get('/dashboard/data', 'dashboardData')->name('dashboard.data');
     Route::get('/data', 'data')->name('data');
     Route::get('/create', 'create')->name('create');
     Route::post('/', 'store')->name('store');
